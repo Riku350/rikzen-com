@@ -15,6 +15,7 @@ import {
 } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from './firebase';
 import {
+  DEFAULT_AI_KNOWLEDGE,
   DEFAULT_SERVICES,
   DEFAULT_SOCIAL_LINKS,
   DEFAULT_WEBSITE_SETTINGS,
@@ -29,6 +30,7 @@ import {
 } from './validation';
 import type {
   AdminRoleItem,
+  AiKnowledgeItem,
   EnquiryAttachmentItem,
   EnquiryItem,
   EnquiryStatus,
@@ -889,3 +891,104 @@ export async function deleteNotificationAdmin(notificationId: string): Promise<v
     handleFirestoreError(error, OperationType.DELETE, path);
   }
 }
+
+// ============================================================================
+// AI KNOWLEDGE & APPROVED FAQ COLLECTION (/aiKnowledge)
+// ============================================================================
+
+export async function fetchPublicAiKnowledge(): Promise<AiKnowledgeItem[]> {
+  const path = 'aiKnowledge';
+  try {
+    const q = query(collection(db, path), orderBy('displayOrder', 'asc'), limit(60));
+    const snap = await getDocs(q);
+    if (snap.empty) {
+      return DEFAULT_AI_KNOWLEDGE;
+    }
+    return snap.docs
+      .map((d) => ({
+        id: d.id,
+        ...(d.data() as Omit<AiKnowledgeItem, 'id'>),
+      }))
+      .filter((item) => item.active);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function fetchAllAiKnowledgeAdmin(): Promise<AiKnowledgeItem[]> {
+  const path = 'aiKnowledge';
+  try {
+    const q = query(collection(db, path), orderBy('displayOrder', 'asc'), limit(100));
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => ({
+      id: d.id,
+      ...(d.data() as Omit<AiKnowledgeItem, 'id'>),
+    }));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function saveAiKnowledgeAdmin(
+  entry: Omit<AiKnowledgeItem, 'id' | 'createdAt' | 'updatedAt'>,
+  existingId?: string,
+): Promise<string> {
+  const id = existingId || generateSafeDocId('kb');
+  const path = `aiKnowledge/${id}`;
+  const payload = {
+    category: entry.category,
+    question: sanitizeText(entry.question, 240),
+    answer: sanitizeText(entry.answer, 1500),
+    active: Boolean(entry.active),
+    displayOrder: Number.isFinite(entry.displayOrder)
+      ? Math.max(1, Math.min(200, Math.round(entry.displayOrder)))
+      : 1,
+    updatedAt: serverTimestamp(),
+  };
+
+  try {
+    if (existingId) {
+      await updateDoc(doc(db, 'aiKnowledge', existingId), payload);
+    } else {
+      await setDoc(doc(db, 'aiKnowledge', id), {
+        ...payload,
+        createdAt: serverTimestamp(),
+      });
+    }
+    return id;
+  } catch (error) {
+    handleFirestoreError(error, existingId ? OperationType.UPDATE : OperationType.CREATE, path);
+  }
+}
+
+export async function initializeDefaultAiKnowledgeAdmin(): Promise<void> {
+  const path = 'aiKnowledge';
+  try {
+    const batch = writeBatch(db);
+    const now = serverTimestamp();
+    for (const entry of DEFAULT_AI_KNOWLEDGE) {
+      batch.set(doc(db, 'aiKnowledge', entry.id), {
+        category: entry.category,
+        question: entry.question.slice(0, 240),
+        answer: entry.answer.slice(0, 1500),
+        active: entry.active,
+        displayOrder: entry.displayOrder,
+        createdAt: now,
+        updatedAt: now,
+      });
+    }
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function deleteAiKnowledgeAdmin(entryId: string): Promise<void> {
+  const path = `aiKnowledge/${entryId}`;
+  try {
+    await deleteDoc(doc(db, 'aiKnowledge', entryId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+

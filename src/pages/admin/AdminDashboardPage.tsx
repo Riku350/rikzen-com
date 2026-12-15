@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowLeft,
+  Bot,
   Briefcase,
   FolderKanban,
   Image as ImageIcon,
@@ -19,6 +20,7 @@ import { useSiteData } from '../../context/SiteDataContext';
 import { RikzenLogo } from '../../components/RikzenLogo';
 import {
   fetchAdminsList,
+  fetchAllAiKnowledgeAdmin,
   fetchAllEnquiriesAdmin,
   fetchAllReviewsAdmin,
   fetchAllServicesAdmin,
@@ -32,9 +34,11 @@ import { AdminProjectsPanel } from './AdminProjectsPanel';
 import { AdminServicesPanel } from './AdminServicesPanel';
 import { AdminGalleryPanel } from './AdminGalleryPanel';
 import { AdminReviewsPanel } from './AdminReviewsPanel';
+import { AdminAiKnowledgePanel } from './AdminAiKnowledgePanel';
 import { AdminSettingsPanel } from './AdminSettingsPanel';
 import type {
   AdminRoleItem,
+  AiKnowledgeItem,
   EnquiryItem,
   GalleryItem,
   ProjectItem,
@@ -51,6 +55,7 @@ type AdminTab =
   | 'services'
   | 'gallery'
   | 'reviews'
+  | 'ai'
   | 'settings';
 
 const NAV_ITEMS: { id: AdminTab; label: string; icon: typeof LayoutDashboard }[] = [
@@ -60,6 +65,7 @@ const NAV_ITEMS: { id: AdminTab; label: string; icon: typeof LayoutDashboard }[]
   { id: 'services', label: 'Services', icon: Briefcase },
   { id: 'gallery', label: 'Gallery', icon: ImageIcon },
   { id: 'reviews', label: 'Reviews', icon: MessageSquareQuote },
+  { id: 'ai', label: 'AI & FAQs', icon: Bot },
   { id: 'settings', label: 'Settings & SEO', icon: Settings },
 ];
 
@@ -76,6 +82,7 @@ export function AdminDashboardPage() {
   const [socials, setSocials] = useState<SocialLinkItem[]>(publicSocials);
   const [siteSettings, setSiteSettings] = useState<WebsiteSettings>(publicSettings);
   const [admins, setAdmins] = useState<AdminRoleItem[]>([]);
+  const [aiEntries, setAiEntries] = useState<AiKnowledgeItem[]>([]);
   const [loadingData, setLoadingData] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
 
@@ -83,7 +90,7 @@ export function AdminDashboardPage() {
     if (!isAdmin) return;
     setLoadingData(true);
     try {
-      const [eq, pr, sv, gl, rv, sc, st, ad] = await Promise.all([
+      const [eq, pr, sv, gl, rv, sc, st, ad, kb] = await Promise.all([
         fetchAllEnquiriesAdmin(),
         fetchPublicProjects(),
         fetchAllServicesAdmin(),
@@ -92,6 +99,7 @@ export function AdminDashboardPage() {
         fetchSocialLinks(),
         fetchWebsiteSettings(),
         fetchAdminsList(),
+        fetchAllAiKnowledgeAdmin(),
       ]);
       setEnquiries(eq);
       setProjects(pr);
@@ -101,6 +109,7 @@ export function AdminDashboardPage() {
       setSocials(sc);
       setSiteSettings(st);
       setAdmins(ad);
+      setAiEntries(kb);
       await refreshSiteData();
     } catch (err) {
       console.error('Failed loading admin datasets:', err);
@@ -442,6 +451,10 @@ export function AdminDashboardPage() {
 
           {activeTab === 'reviews' && (
             <AdminReviewsPanel reviews={reviews} onRefresh={loadAdminData} />
+          )}
+
+          {activeTab === 'ai' && (
+            <AdminAiKnowledgePanel entries={aiEntries} onRefresh={loadAdminData} />
           )}
 
           {activeTab === 'settings' && (

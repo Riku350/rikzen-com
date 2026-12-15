@@ -1,11 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, ExternalLink, X } from 'lucide-react';
 import { useSiteData } from '../context/SiteDataContext';
-import { fetchProjectById } from '../lib/firestoreService';
+import { fetchProjectById, fetchProjectMedia } from '../lib/firestoreService';
 import { ResilientImage } from '../components/ResilientImage';
-import { isSafeHttpUrl } from '../lib/validation';
-import type { ProjectItem } from '../types/rikzen';
+import { WhatsAppBrandIcon } from '../components/SocialBrandIcons';
+import { formatWhatsAppUrl, isSafeHttpUrl } from '../lib/validation';
+import type { ProjectItem, ProjectMediaItem } from '../types/rikzen';
 
 const STATUS_LABELS: Record<ProjectItem['status'], string> = {
   completed: 'Completed',
@@ -15,10 +16,11 @@ const STATUS_LABELS: Record<ProjectItem['status'], string> = {
 
 export function ProjectDetailPage() {
   const { id } = useParams<{ id: string }>();
-  const { projects } = useSiteData();
+  const { projects, settings } = useSiteData();
   const [project, setProject] = useState<ProjectItem | null>(
     () => projects.find((p) => p.id === id || p.slug === id) ?? null,
   );
+  const [extraMedia, setExtraMedia] = useState<ProjectMediaItem[]>([]);
   const [loading, setLoading] = useState(!project);
   const [lightboxImage, setLightboxImage] = useState<string | null>(null);
 
@@ -49,6 +51,59 @@ export function ProjectDetailPage() {
       mounted = false;
     };
   }, [id, projects]);
+
+  useEffect(() => {
+    if (!project?.id) return;
+    let mounted = true;
+    fetchProjectMedia(project.id)
+      .then((items) => {
+        if (mounted) setExtraMedia(items);
+      })
+      .catch(() => {
+        if (mounted) setExtraMedia([]);
+      });
+    return () => {
+      mounted = false;
+    };
+  }, [project?.id]);
+
+  const galleryImages = useMemo(() => {
+    if (!project) return [];
+    const seen = new Set<string>();
+    const list: string[] = [];
+    for (const url of project.screenshots) {
+      if (url && !seen.has(url)) {
+        seen.add(url);
+        list.push(url);
+      }
+    }
+    for (const m of extraMedia) {
+      if (m.mediaType === 'image' && m.url && !seen.has(m.url)) {
+        seen.add(m.url);
+        list.push(m.url);
+      }
+    }
+    return list;
+  }, [project, extraMedia]);
+
+  const demoVideos = useMemo(() => {
+    if (!project) return [];
+    const seen = new Set<string>();
+    const list: string[] = [];
+    for (const url of project.demoVideos) {
+      if (url && isSafeHttpUrl(url) && !seen.has(url)) {
+        seen.add(url);
+        list.push(url);
+      }
+    }
+    for (const m of extraMedia) {
+      if (m.mediaType === 'video' && m.url && isSafeHttpUrl(m.url) && !seen.has(m.url)) {
+        seen.add(m.url);
+        list.push(m.url);
+      }
+    }
+    return list;
+  }, [project, extraMedia]);
 
   if (loading) {
     return (
@@ -125,6 +180,18 @@ export function ProjectDetailPage() {
               <span>Request Similar Project</span>
               <ArrowRight className="w-4 h-4" />
             </Link>
+            <a
+              href={formatWhatsAppUrl(
+                settings.whatsappNumber,
+                `Hello RIKZEN, I saw your "${project.title}" project and would like to discuss a similar solution.`,
+              )}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-medium border border-slate-300 bg-white text-slate-900 hover:border-[#25D366] transition-colors whitespace-nowrap"
+            >
+              <WhatsAppBrandIcon className="w-5 h-5 shrink-0" />
+              <span>Enquire on WhatsApp</span>
+            </a>
           </div>
         </div>
 
@@ -169,7 +236,7 @@ export function ProjectDetailPage() {
             )}
             {project.techStack.length > 0 && (
               <div>
-                <p className="text-xs font-medium text-slate-500">Technology Used</p>
+                <p className="text-xs font-medium text-slate-500">Technologies Used</p>
                 <p className="mt-1 text-sm text-slate-800 leading-relaxed">
                   {project.techStack.join(' · ')}
                 </p>
@@ -179,11 +246,11 @@ export function ProjectDetailPage() {
         </div>
 
         {/* Screenshots */}
-        {project.screenshots.length > 0 && (
+        {galleryImages.length > 0 && (
           <section className="space-y-5 pt-8 border-t border-slate-200">
-            <h2 className="text-xl font-bold text-slate-900">Screenshots</h2>
+            <h2 className="text-xl font-bold text-slate-900">Project Gallery</h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-              {project.screenshots.map((shot, i) => (
+              {galleryImages.map((shot, i) => (
                 <button
                   key={`${shot}-${i}`}
                   type="button"
@@ -201,28 +268,26 @@ export function ProjectDetailPage() {
           </section>
         )}
 
-        {/* Demo Videos (preload="none" so video bytes only download when user clicks play) */}
-        {project.demoVideos.length > 0 && (
+        {/* Demo Videos */}
+        {demoVideos.length > 0 && (
           <section className="space-y-5 pt-8 border-t border-slate-200">
             <h2 className="text-xl font-bold text-slate-900">Demo Videos</h2>
             <div className="grid grid-cols-1 gap-6">
-              {project.demoVideos
-                .filter((v) => isSafeHttpUrl(v))
-                .map((videoUrl, idx) => (
-                  <div
-                    key={`${videoUrl}-${idx}`}
-                    className="rounded-xl overflow-hidden border border-slate-200 bg-slate-950"
+              {demoVideos.map((videoUrl, idx) => (
+                <div
+                  key={`${videoUrl}-${idx}`}
+                  className="rounded-xl overflow-hidden border border-slate-200 bg-slate-950"
+                >
+                  <video
+                    src={videoUrl}
+                    controls
+                    preload="none"
+                    className="w-full max-h-[520px]"
                   >
-                    <video
-                      src={videoUrl}
-                      controls
-                      preload="none"
-                      className="w-full max-h-[520px]"
-                    >
-                      Your browser does not support video playback.
-                    </video>
-                  </div>
-                ))}
+                    Your browser does not support video playback.
+                  </video>
+                </div>
+              ))}
             </div>
           </section>
         )}

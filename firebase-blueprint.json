@@ -305,6 +305,24 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["type", "title", "message", "referenceId", "read", "createdAt"]
+    },
+    "AiKnowledge": {
+      "title": "AiKnowledge",
+      "description": "Admin-managed approved FAQ and factual company knowledge used by the public FAQ page and RIKZEN AI Assistant.",
+      "type": "object",
+      "properties": {
+        "category": {
+          "type": "string",
+          "enum": ["FAQ", "Service", "Process", "Company", "Policy"]
+        },
+        "question": { "type": "string", "minLength": 5, "maxLength": 240 },
+        "answer": { "type": "string", "minLength": 10, "maxLength": 1500 },
+        "active": { "type": "boolean" },
+        "displayOrder": { "type": "integer", "minimum": 1, "maximum": 200 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["category", "question", "answer", "active", "displayOrder", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -363,6 +381,10 @@
     "/notifications/{notificationId}": {
       "schema": { "$ref": "#/entities/Notification" },
       "description": "Admin-only notifications created atomically alongside new enquiries or reviews."
+    },
+    "/aiKnowledge/{entryId}": {
+      "schema": { "$ref": "#/entities/AiKnowledge" },
+      "description": "Publicly readable approved FAQs and company knowledge for RIKZEN AI; admin-only writes."
     }
   }
 }

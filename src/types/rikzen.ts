@@ -195,3 +195,17 @@ export interface NotificationItem {
   read: boolean;
   createdAt?: Timestamp | null;
 }
+
+export type AiKnowledgeCategory = 'FAQ' | 'Service' | 'Process' | 'Company' | 'Policy';
+
+export interface AiKnowledgeItem {
+  id: string;
+  category: AiKnowledgeCategory;
+  question: string;
+  answer: string;
+  active: boolean;
+  displayOrder: number;
+  createdAt?: Timestamp | null;
+  updatedAt?: Timestamp | null;
+}
+

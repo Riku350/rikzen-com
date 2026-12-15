@@ -1,8 +1,9 @@
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, Check, MessageCircle } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check } from 'lucide-react';
 import { useSiteData } from '../context/SiteDataContext';
 import { formatWhatsAppUrl } from '../lib/validation';
 import { ServiceIcon } from '../components/ServiceIcon';
+import { WhatsAppBrandIcon } from '../components/SocialBrandIcons';
 
 export function ServiceDetailPage() {
   const { slug } = useParams<{ slug: string }>();
@@ -73,9 +74,9 @@ export function ServiceDetailPage() {
               )}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 px-5 py-3 rounded-lg text-sm font-medium border border-slate-300 bg-white text-slate-900 hover:bg-slate-50 transition-colors whitespace-nowrap"
+              className="inline-flex items-center gap-2 px-5 py-3 rounded-lg text-sm font-medium border border-slate-300 bg-white text-slate-900 hover:border-[#25D366] transition-colors whitespace-nowrap"
             >
-              <MessageCircle className="w-4 h-4 text-blue-600" />
+              <WhatsAppBrandIcon className="w-5 h-5 shrink-0" />
               <span>Chat on WhatsApp</span>
             </a>
           </div>

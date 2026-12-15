@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import {
+  DEFAULT_AI_KNOWLEDGE,
   DEFAULT_SERVICES,
   DEFAULT_SOCIAL_LINKS,
   DEFAULT_WEBSITE_SETTINGS,
@@ -7,12 +8,14 @@ import {
 import {
   fetchApprovedReviews,
   fetchGalleryItems,
+  fetchPublicAiKnowledge,
   fetchPublicProjects,
   fetchPublicServices,
   fetchSocialLinks,
   fetchWebsiteSettings,
 } from '../lib/firestoreService';
 import type {
+  AiKnowledgeItem,
   GalleryItem,
   ProjectItem,
   ReviewItem,
@@ -28,6 +31,7 @@ interface SiteDataContextValue {
   reviews: ReviewItem[];
   socialLinks: SocialLinkItem[];
   settings: WebsiteSettings;
+  aiKnowledge: AiKnowledgeItem[];
   loading: boolean;
   error: string | null;
   refreshSiteData: () => Promise<void>;
@@ -42,6 +46,7 @@ export function SiteDataProvider({ children }: { children: ReactNode }) {
   const [reviews, setReviews] = useState<ReviewItem[]>([]);
   const [socialLinks, setSocialLinks] = useState<SocialLinkItem[]>(DEFAULT_SOCIAL_LINKS);
   const [settings, setSettings] = useState<WebsiteSettings>(DEFAULT_WEBSITE_SETTINGS);
+  const [aiKnowledge, setAiKnowledge] = useState<AiKnowledgeItem[]>(DEFAULT_AI_KNOWLEDGE);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -49,13 +54,14 @@ export function SiteDataProvider({ children }: { children: ReactNode }) {
     setLoading(true);
     setError(null);
     try {
-      const [svcRes, projRes, galRes, revRes, socRes, setRes] = await Promise.allSettled([
+      const [svcRes, projRes, galRes, revRes, socRes, setRes, kbRes] = await Promise.allSettled([
         fetchPublicServices(),
         fetchPublicProjects(),
         fetchGalleryItems(),
         fetchApprovedReviews(),
         fetchSocialLinks(),
         fetchWebsiteSettings(),
+        fetchPublicAiKnowledge(),
       ]);
 
       if (svcRes.status === 'fulfilled') {
@@ -66,6 +72,7 @@ export function SiteDataProvider({ children }: { children: ReactNode }) {
       if (revRes.status === 'fulfilled') setReviews(revRes.value);
       if (socRes.status === 'fulfilled') setSocialLinks(socRes.value);
       if (setRes.status === 'fulfilled') setSettings(setRes.value);
+      if (kbRes.status === 'fulfilled') setAiKnowledge(kbRes.value);
     } catch (err) {
       console.error('Failed loading RIKZEN site data:', err);
       setError('Some live content could not be loaded. Please refresh to try again.');
@@ -78,7 +85,7 @@ export function SiteDataProvider({ children }: { children: ReactNode }) {
     void refreshSiteData();
   }, [refreshSiteData]);
 
-  // Keep SEO document metadata synchronized with website_settings
+  // Keep SEO document metadata synchronized with websiteSettings
   useEffect(() => {
     if (settings.seoTitle) {
       document.title = settings.seoTitle;
@@ -106,6 +113,7 @@ export function SiteDataProvider({ children }: { children: ReactNode }) {
         reviews,
         socialLinks,
         settings,
+        aiKnowledge,
         loading,
         error,
         refreshSiteData,

@@ -1,17 +1,22 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, CheckCircle2, Star } from 'lucide-react';
+import { ArrowRight, CheckCircle2, ChevronDown, ExternalLink, Search, Star } from 'lucide-react';
 import { useSiteData } from '../context/SiteDataContext';
 import { BRAND_ASSETS, COMPANY_DEFAULTS, PROCESS_STAGES } from '../data/defaults';
+import { formatWhatsAppUrl, isSafeHttpUrl } from '../lib/validation';
 import { ResilientImage } from '../components/ResilientImage';
 import { ServiceIcon } from '../components/ServiceIcon';
+import { WhatsAppBrandIcon } from '../components/SocialBrandIcons';
 
 export function HomePage() {
-  const { services, projects, reviews, settings } = useSiteData();
+  const { services, projects, reviews, settings, aiKnowledge } = useSiteData();
+  const [openFaqIdx, setOpenFaqIdx] = useState<number | null>(0);
 
   const homeServices = services.slice(0, 8);
   const featuredProjects = projects.filter((p) => p.featured).slice(0, 3);
   const displayedProjects = featuredProjects.length > 0 ? featuredProjects : projects.slice(0, 3);
   const previewReviews = reviews.slice(0, 3);
+  const previewFaqs = aiKnowledge.slice(0, 4);
 
   return (
     <div>
@@ -61,7 +66,7 @@ export function HomePage() {
             </div>
           </div>
 
-          {/* Quiet Real Database Summary Row */}
+          {/* Quiet Real Database Summary & Customer Shortcuts */}
           <div className="mt-14 pt-8 border-t border-slate-100 grid grid-cols-2 sm:grid-cols-4 gap-6">
             <div>
               <p className="text-2xl font-bold text-slate-900 tabular-nums">{services.length}</p>
@@ -73,7 +78,7 @@ export function HomePage() {
             </div>
             <div>
               <p className="text-2xl font-bold text-slate-900 tabular-nums">{reviews.length}</p>
-              <p className="mt-1 text-xs sm:text-sm text-slate-500">Client Reviews</p>
+              <p className="mt-1 text-xs sm:text-sm text-slate-500">Verified Reviews</p>
             </div>
             <div>
               <p className="text-lg sm:text-xl font-bold text-slate-900 leading-snug">
@@ -112,10 +117,10 @@ export function HomePage() {
               <Link
                 key={service.id}
                 to={`/services/${service.slug}`}
-                className="group rounded-xl border border-slate-200 bg-white p-6 hover:border-blue-300 transition-colors flex flex-col justify-between"
+                className="group rounded-xl border border-slate-200 bg-white p-6 hover:border-blue-400 hover:-translate-y-0.5 transition-all duration-150 flex flex-col justify-between"
               >
                 <div>
-                  <div className="w-10 h-10 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center">
+                  <div className="w-10 h-10 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center group-hover:bg-blue-600 group-hover:text-white transition-colors">
                     <ServiceIcon slug={service.slug} className="w-5 h-5" />
                   </div>
                   <h3 className="mt-4 text-base font-semibold text-slate-900 group-hover:text-blue-600 transition-colors">
@@ -162,30 +167,43 @@ export function HomePage() {
               {displayedProjects.map((project) => (
                 <article
                   key={project.id}
-                  className="rounded-xl border border-slate-200 bg-white overflow-hidden flex flex-col"
+                  className="rounded-xl border border-slate-200 bg-white hover:border-blue-400 transition-colors overflow-hidden flex flex-col"
                 >
-                  <div className="aspect-[16/10] bg-slate-100 border-b border-slate-100">
+                  <Link
+                    to={`/projects/${project.id}`}
+                    className="block aspect-[16/10] bg-slate-100 border-b border-slate-100 overflow-hidden"
+                  >
                     <ResilientImage
                       src={project.coverImage}
                       alt={project.title}
                       fallbackTitle={project.title}
                       className="w-full h-full object-cover"
                     />
-                  </div>
+                  </Link>
                   <div className="p-6 flex-1 flex flex-col justify-between">
                     <div>
                       <p className="text-xs font-medium text-slate-500">
-                        {project.category}
+                        <span className="text-blue-600">{project.category}</span>
                         {project.completionDate ? ` · ${project.completionDate}` : ''}
                       </p>
                       <h3 className="mt-2 text-lg font-semibold text-slate-900">
-                        {project.title}
+                        <Link
+                          to={`/projects/${project.id}`}
+                          className="hover:text-blue-600 transition-colors"
+                        >
+                          {project.title}
+                        </Link>
                       </h3>
                       <p className="mt-2 text-sm text-slate-600 line-clamp-2 leading-relaxed">
                         {project.description}
                       </p>
+                      {project.techStack.length > 0 && (
+                        <p className="mt-3 text-xs text-slate-500 truncate">
+                          {project.techStack.slice(0, 4).join(' · ')}
+                        </p>
+                      )}
                     </div>
-                    <div className="mt-5 pt-4 border-t border-slate-100">
+                    <div className="mt-5 pt-4 border-t border-slate-100 flex items-center justify-between gap-3">
                       <Link
                         to={`/projects/${project.id}`}
                         className="inline-flex items-center gap-1.5 text-sm font-medium text-blue-600 hover:text-blue-700"
@@ -193,6 +211,17 @@ export function HomePage() {
                         <span>View Details</span>
                         <ArrowRight className="w-4 h-4" />
                       </Link>
+                      {project.liveDemoUrl && isSafeHttpUrl(project.liveDemoUrl) && (
+                        <a
+                          href={project.liveDemoUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 text-xs font-medium text-slate-600 hover:text-slate-900"
+                        >
+                          <span>Live Demo</span>
+                          <ExternalLink className="w-3.5 h-3.5" />
+                        </a>
+                      )}
                     </div>
                   </div>
                 </article>
@@ -206,7 +235,7 @@ export function HomePage() {
                 </h3>
                 <p className="mt-1.5 text-sm text-slate-600 leading-relaxed">
                   Projects added through the RIKZEN Admin Panel appear automatically with screenshots,
-                  categories, and live previews.
+                  technologies, and live previews.
                 </p>
               </div>
               <Link
@@ -242,6 +271,13 @@ export function HomePage() {
                 <Link to="/process" className="text-slate-700 hover:text-slate-900">
                   See how we work
                 </Link>
+                <Link
+                  to="/track-enquiry"
+                  className="text-slate-700 hover:text-blue-600 inline-flex items-center gap-1.5"
+                >
+                  <Search className="w-3.5 h-3.5" />
+                  <span>Track an enquiry</span>
+                </Link>
               </div>
             </div>
 
@@ -269,7 +305,7 @@ export function HomePage() {
       </section>
 
       {/* 5. GENUINE CLIENT REVIEWS */}
-      <section className="bg-white">
+      <section className="bg-white border-b border-slate-200">
         <div className="max-w-6xl mx-auto px-5 sm:px-6 py-16 sm:py-20">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
             <div>
@@ -342,6 +378,75 @@ export function HomePage() {
               </Link>
             </div>
           )}
+        </div>
+      </section>
+
+      {/* 6. QUICK FAQ ACCORDION & DIRECT CONTACT SHORTCUTS */}
+      <section className="bg-slate-50/70">
+        <div className="max-w-6xl mx-auto px-5 sm:px-6 py-16 sm:py-20">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
+            <div className="lg:col-span-5 space-y-4">
+              <p className="text-sm font-medium text-blue-600">Common Questions</p>
+              <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
+                Answers Before You Start
+              </h2>
+              <p className="text-sm sm:text-base text-slate-600 leading-relaxed">
+                Need a quick recommendation in English or हिन्दी? Use RIKZEN AI in the bottom-right
+                corner, message us on WhatsApp, or start our guided project enquiry.
+              </p>
+              <div className="pt-2 flex flex-wrap items-center gap-3">
+                <a
+                  href={formatWhatsAppUrl(
+                    settings.whatsappNumber,
+                    'Hello RIKZEN, I have a question about starting a website or software project.',
+                  )}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-medium text-slate-900 bg-white border border-slate-300 hover:border-[#25D366] transition-colors whitespace-nowrap"
+                >
+                  <WhatsAppBrandIcon className="w-5 h-5 shrink-0" />
+                  <span>WhatsApp Us</span>
+                </a>
+                <Link
+                  to="/faq"
+                  className="inline-flex items-center gap-1.5 text-sm font-medium text-blue-600 hover:text-blue-700 px-2 py-2"
+                >
+                  <span>All FAQs</span>
+                  <ArrowRight className="w-4 h-4" />
+                </Link>
+              </div>
+            </div>
+
+            <div className="lg:col-span-7 rounded-xl border border-slate-200 bg-white divide-y divide-slate-200 px-6">
+              {previewFaqs.map((item, idx) => {
+                const isOpen = openFaqIdx === idx;
+                return (
+                  <div key={item.id} className="py-4">
+                    <button
+                      type="button"
+                      aria-expanded={isOpen}
+                      onClick={() => setOpenFaqIdx(isOpen ? null : idx)}
+                      className="w-full flex items-center justify-between gap-4 text-left py-1 cursor-pointer"
+                    >
+                      <span className="text-sm sm:text-base font-semibold text-slate-900">
+                        {item.question}
+                      </span>
+                      <ChevronDown
+                        className={`w-4 h-4 text-slate-500 shrink-0 transition-transform duration-150 ${
+                          isOpen ? 'rotate-180 text-blue-600' : ''
+                        }`}
+                      />
+                    </button>
+                    {isOpen && (
+                      <p className="mt-2.5 pr-6 text-sm text-slate-600 leading-relaxed">
+                        {item.answer}
+                      </p>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
         </div>
       </section>
     </div>

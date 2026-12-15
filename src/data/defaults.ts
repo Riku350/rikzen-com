@@ -1,4 +1,4 @@
-import type { ServiceItem, SocialLinkItem, WebsiteSettings } from '../types/rikzen';
+import type { AiKnowledgeItem, ServiceItem, SocialLinkItem, WebsiteSettings } from '../types/rikzen';
 
 export const BRAND_ASSETS = {
   heroWorkspace: '/src/assets/images/rikzen_light_hero_workspace_1797330796855.jpg',
@@ -449,3 +449,13 @@ export const FAQ_ITEMS = [
       'Yes. We provide handover guidance after launch and offer flexible ongoing maintenance for updates, backups, and new features as your business grows.',
   },
 ] as const;
+
+export const DEFAULT_AI_KNOWLEDGE: AiKnowledgeItem[] = FAQ_ITEMS.map((item, idx) => ({
+  id: `faq-${idx + 1}`,
+  category: 'FAQ',
+  question: item.question,
+  answer: item.answer,
+  active: true,
+  displayOrder: idx + 1,
+}));
+

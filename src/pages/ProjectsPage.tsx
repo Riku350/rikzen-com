@@ -145,6 +145,11 @@ export function ProjectsPage() {
                       <p className="mt-2 text-sm text-slate-600 line-clamp-3 leading-relaxed">
                         {project.description}
                       </p>
+                      {project.techStack.length > 0 && (
+                        <p className="mt-3 text-xs text-slate-500 truncate">
+                          {project.techStack.slice(0, 5).join(' · ')}
+                        </p>
+                      )}
                     </div>
 
                     <div className="mt-5 pt-4 border-t border-slate-100 flex items-center justify-between gap-3">

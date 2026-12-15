@@ -1,22 +1,27 @@
-import { useState, type ReactNode } from 'react';
+import { lazy, Suspense, useState, type ReactNode } from 'react';
 import { Link, NavLink } from 'react-router-dom';
-import { ArrowUpRight, Menu, X } from 'lucide-react';
+import { Menu, X } from 'lucide-react';
 import { RikzenLogo } from './RikzenLogo';
+import { SocialPlatformIcon, WhatsAppBrandIcon } from './SocialBrandIcons';
 import { useSiteData } from '../context/SiteDataContext';
 import { COMPANY_DEFAULTS } from '../data/defaults';
 import { formatWhatsAppUrl, isSafeSocialUrl } from '../lib/validation';
+
+const RikzenAiAssistant = lazy(() =>
+  import('./RikzenAiAssistant').then((m) => ({ default: m.RikzenAiAssistant })),
+);
 
 const PRIMARY_NAV = [
   { to: '/', label: 'Home', end: true },
   { to: '/services', label: 'Services', end: false },
   { to: '/projects', label: 'Projects', end: false },
   { to: '/about', label: 'About', end: false },
+  { to: '/gallery', label: 'Gallery', end: false },
   { to: '/contact', label: 'Contact', end: false },
 ];
 
 const MOBILE_SECONDARY_NAV = [
   { to: '/track-enquiry', label: 'Track Enquiry' },
-  { to: '/gallery', label: 'Gallery' },
   { to: '/reviews', label: 'Client Reviews' },
   { to: '/process', label: 'Our Process' },
   { to: '/faq', label: 'FAQ' },
@@ -33,13 +38,13 @@ export function PublicLayout({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-screen flex flex-col bg-white text-slate-900">
       {/* Clean Sticky 3-Zone Header */}
-      <header className="sticky top-0 z-40 bg-white border-b border-slate-200">
-        <div className="max-w-6xl mx-auto px-5 sm:px-6 h-16 flex items-center justify-between gap-8">
+      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-sm border-b border-slate-200">
+        <div className="max-w-6xl mx-auto px-5 sm:px-6 h-16 flex items-center justify-between gap-6">
           {/* Left: RIKZEN Logo */}
           <Link
             to="/"
             onClick={() => setMobileOpen(false)}
-            className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 rounded-md"
+            className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 rounded-md shrink-0"
           >
             <RikzenLogo
               logoUrl={settings.logoUrl}
@@ -48,16 +53,18 @@ export function PublicLayout({ children }: { children: ReactNode }) {
             />
           </Link>
 
-          {/* Middle: Home, Services, Projects, About, Contact */}
-          <nav aria-label="Main navigation" className="hidden md:flex items-center gap-7">
+          {/* Middle: Home, Services, Projects, About, Gallery, Contact */}
+          <nav aria-label="Main navigation" className="hidden md:flex items-center gap-6">
             {PRIMARY_NAV.map((item) => (
               <NavLink
                 key={item.to}
                 to={item.to}
                 end={item.end}
                 className={({ isActive }) =>
-                  `text-sm font-medium whitespace-nowrap shrink-0 transition-colors py-1 ${
-                    isActive ? 'text-blue-600' : 'text-slate-600 hover:text-slate-900'
+                  `text-sm font-medium whitespace-nowrap shrink-0 transition-colors py-1 border-b-2 ${
+                    isActive
+                      ? 'text-blue-600 border-blue-600'
+                      : 'text-slate-600 border-transparent hover:text-slate-900'
                   }`
                 }
               >
@@ -66,7 +73,7 @@ export function PublicLayout({ children }: { children: ReactNode }) {
             ))}
           </nav>
 
-          {/* Right: Single Get a Quote Button (+ Mobile Menu Toggle) */}
+          {/* Right: Get a Quote CTA (+ Mobile Hamburger Menu) */}
           <div className="flex items-center gap-3 shrink-0">
             <Link
               to="/request-quote"
@@ -91,7 +98,7 @@ export function PublicLayout({ children }: { children: ReactNode }) {
         {mobileOpen && (
           <nav
             aria-label="Mobile navigation"
-            className="md:hidden border-t border-slate-200 bg-white px-5 py-4 space-y-1"
+            className="md:hidden border-t border-slate-200 bg-white px-5 py-4 space-y-1 shadow-lg"
           >
             {PRIMARY_NAV.map((item) => (
               <NavLink
@@ -126,7 +133,7 @@ export function PublicLayout({ children }: { children: ReactNode }) {
               ))}
             </div>
 
-            <div className="pt-3">
+            <div className="pt-3 grid grid-cols-1 gap-2.5">
               <Link
                 to="/request-quote"
                 onClick={() => setMobileOpen(false)}
@@ -134,6 +141,18 @@ export function PublicLayout({ children }: { children: ReactNode }) {
               >
                 Get a Quote
               </Link>
+              <a
+                href={formatWhatsAppUrl(
+                  settings.whatsappNumber,
+                  'Hello RIKZEN, I would like to discuss a project.',
+                )}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-lg text-sm font-medium text-slate-900 border border-slate-200 bg-slate-50 hover:bg-slate-100 transition-colors"
+              >
+                <WhatsAppBrandIcon className="w-5 h-5 shrink-0" />
+                <span>WhatsApp +91 {settings.whatsappNumber}</span>
+              </a>
             </div>
           </nav>
         )}
@@ -197,10 +216,10 @@ export function PublicLayout({ children }: { children: ReactNode }) {
               </ul>
             </div>
 
-            {/* Contact, Socials & Legal */}
+            {/* Contact & Official Social Channels */}
             <div className="lg:col-span-3 space-y-3">
               <h2 className="text-sm font-semibold text-slate-900">Contact</h2>
-              <ul className="space-y-2 text-sm text-slate-600">
+              <ul className="space-y-2.5 text-sm text-slate-600">
                 <li>
                   <a
                     href={formatWhatsAppUrl(
@@ -209,9 +228,10 @@ export function PublicLayout({ children }: { children: ReactNode }) {
                     )}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="hover:text-blue-600 transition-colors tabular-nums"
+                    className="inline-flex items-center gap-2 hover:text-blue-600 transition-colors tabular-nums"
                   >
-                    WhatsApp: +91 {settings.whatsappNumber}
+                    <WhatsAppBrandIcon className="w-4 h-4 shrink-0" />
+                    <span>+91 {settings.whatsappNumber}</span>
                   </a>
                 </li>
                 <li>
@@ -224,7 +244,7 @@ export function PublicLayout({ children }: { children: ReactNode }) {
                 </li>
                 <li>
                   <Link to="/request-quote" className="hover:text-blue-600 transition-colors">
-                    Request a Quote
+                    Start Smart Quote
                   </Link>
                 </li>
                 <li>
@@ -235,17 +255,18 @@ export function PublicLayout({ children }: { children: ReactNode }) {
               </ul>
 
               {configuredSocials.length > 0 && (
-                <div className="pt-3 flex flex-wrap gap-x-4 gap-y-2 text-xs text-slate-600">
+                <div className="pt-3 flex flex-wrap items-center gap-2">
                   {configuredSocials.map((item) => (
                     <a
                       key={item.platform}
                       href={item.url}
                       target={item.platform === 'email' ? undefined : '_blank'}
                       rel={item.platform === 'email' ? undefined : 'noopener noreferrer'}
-                      className="inline-flex items-center gap-0.5 hover:text-blue-600 transition-colors"
+                      aria-label={item.label}
+                      title={item.handle ? `${item.label}: ${item.handle}` : item.label}
+                      className="w-9 h-9 rounded-lg border border-slate-200 bg-white hover:border-blue-400 inline-flex items-center justify-center transition-colors"
                     >
-                      <span>{item.label}</span>
-                      <ArrowUpRight className="w-3 h-3 opacity-70" />
+                      <SocialPlatformIcon platform={item.platform} className="w-4 h-4" />
                     </a>
                   ))}
                 </div>
@@ -270,6 +291,11 @@ export function PublicLayout({ children }: { children: ReactNode }) {
           </div>
         </div>
       </footer>
+
+      {/* Lazy-Loaded Floating RIKZEN AI Assistant + Official WhatsApp Button */}
+      <Suspense fallback={null}>
+        <RikzenAiAssistant />
+      </Suspense>
     </div>
   );
 }

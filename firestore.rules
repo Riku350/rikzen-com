@@ -47,6 +47,15 @@ service cloud.firestore {
         ];
     }
 
+    // Trusted server-set Firebase Auth custom claims (set via Cloud Functions/Admin SDK)
+    function hasAdminClaim() {
+      return isVerifiedUser() &&
+        (
+          request.auth.token.admin == true ||
+          request.auth.token.role in ['admin', 'super_admin']
+        );
+    }
+
     // Locked /admins/{uid} collection (never user-editable)
     function isListedAdmin() {
       return isVerifiedUser() &&
@@ -54,7 +63,7 @@ service cloud.firestore {
     }
 
     function isAdmin() {
-      return isBootstrappedAdmin() || isListedAdmin();
+      return hasAdminClaim() || isBootstrappedAdmin() || isListedAdmin();
     }
 
     // Common validators synced with firebase-blueprint.json & src/lib/validation.ts
@@ -388,6 +397,22 @@ service cloud.firestore {
         d.createdAt is timestamp;
     }
 
+    function isValidAiKnowledge() {
+      let d = request.resource.data;
+      let fields = [
+        'category', 'question', 'answer', 'active', 'displayOrder', 'createdAt', 'updatedAt'
+      ];
+      return d.keys().hasAll(fields) &&
+        d.keys().hasOnly(fields) &&
+        d.category in ['FAQ', 'Service', 'Process', 'Company', 'Policy'] &&
+        validString(d.question, 5, 240) &&
+        validString(d.answer, 10, 1500) &&
+        d.active is bool &&
+        d.displayOrder is int && d.displayOrder >= 1 && d.displayOrder <= 200 &&
+        d.createdAt is timestamp &&
+        d.updatedAt is timestamp;
+    }
+
     function isValidPublicNotificationCreate(notificationId) {
       let d = request.resource.data;
       return isValidNotificationCore(d) &&
@@ -681,6 +706,25 @@ service cloud.firestore {
         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read']) &&
         request.resource.data.createdAt == resource.data.createdAt;
       allow delete: if isValidId(notificationId) && isAdmin();
+    }
+
+    // 13. AI Assistant Approved Knowledge & FAQs (public read, admin writes)
+    match /aiKnowledge/{entryId} {
+      allow get: if isValidId(entryId);
+      allow list: if true;
+      allow create: if isValidId(entryId) &&
+        isAdmin() &&
+        isValidAiKnowledge() &&
+        request.resource.data.createdAt == request.time &&
+        request.resource.data.updatedAt == request.time;
+      allow update: if isValidId(entryId) &&
+        isAdmin() &&
+        isValidAiKnowledge() &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'category', 'question', 'answer', 'active', 'displayOrder', 'createdAt', 'updatedAt'
+        ]) &&
+        request.resource.data.updatedAt == request.time;
+      allow delete: if isValidId(entryId) && isAdmin();
     }
   }
 }
