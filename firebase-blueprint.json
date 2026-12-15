@@ -1,0 +1,368 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Private authenticated user profile stored in /users/{uid}. Contains zero role or privilege fields.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "photoURL": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "email", "photoURL", "createdAt", "updatedAt"]
+    },
+    "AdminRole": {
+      "title": "AdminRole",
+      "description": "Locked administrator authorization registry managed exclusively by authorized admins or trusted Cloud Functions.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "role": { "type": "string", "enum": ["super_admin", "admin"] },
+        "addedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "role", "addedBy", "createdAt"]
+    },
+    "Service": {
+      "title": "Service",
+      "description": "Publicly readable RIKZEN service offering editable strictly by verified admins.",
+      "type": "object",
+      "properties": {
+        "slug": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "title": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "sector": {
+          "type": "string",
+          "enum": ["Web & Commerce", "Hospitality", "Education", "Enterprise & Automation"]
+        },
+        "shortDescription": { "type": "string", "minLength": 10, "maxLength": 360 },
+        "fullDescription": { "type": "string", "minLength": 20, "maxLength": 2500 },
+        "benefits": { "type": "array", "items": { "type": "string", "maxLength": 220 }, "maxItems": 12 },
+        "deliverables": { "type": "array", "items": { "type": "string", "maxLength": 220 }, "maxItems": 12 },
+        "displayOrder": { "type": "integer", "minimum": 1, "maximum": 100 },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "slug",
+        "title",
+        "sector",
+        "shortDescription",
+        "fullDescription",
+        "benefits",
+        "deliverables",
+        "displayOrder",
+        "active",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Project": {
+      "title": "Project",
+      "description": "Published RIKZEN client project portfolio item.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "slug": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "category": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "description": { "type": "string", "minLength": 10, "maxLength": 4000 },
+        "coverImage": { "type": "string", "maxLength": 1000 },
+        "screenshots": { "type": "array", "items": { "type": "string", "maxLength": 1000 }, "maxItems": 12 },
+        "demoVideos": { "type": "array", "items": { "type": "string", "maxLength": 1000 }, "maxItems": 6 },
+        "techStack": { "type": "array", "items": { "type": "string", "maxLength": 60 }, "maxItems": 20 },
+        "completionDate": { "type": "string", "maxLength": 40 },
+        "liveDemoUrl": { "type": "string", "maxLength": 1000 },
+        "status": { "type": "string", "enum": ["completed", "in_progress", "maintenance"] },
+        "featured": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "title",
+        "slug",
+        "category",
+        "description",
+        "coverImage",
+        "screenshots",
+        "demoVideos",
+        "techStack",
+        "completionDate",
+        "liveDemoUrl",
+        "status",
+        "featured",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ProjectMedia": {
+      "title": "ProjectMedia",
+      "description": "Individual project photo or demo video asset linked to a projectId.",
+      "type": "object",
+      "properties": {
+        "projectId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "mediaType": { "type": "string", "enum": ["image", "video"] },
+        "url": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "storagePath": { "type": "string", "maxLength": 400 },
+        "caption": { "type": "string", "maxLength": 240 },
+        "sortOrder": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["projectId", "mediaType", "url", "storagePath", "caption", "sortOrder", "createdAt"]
+    },
+    "GalleryMedia": {
+      "title": "GalleryMedia",
+      "description": "Public photo or video showcase entry in the RIKZEN media gallery.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "category": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "mediaType": { "type": "string", "enum": ["image", "video"] },
+        "mediaUrl": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "thumbnailUrl": { "type": "string", "maxLength": 1000 },
+        "description": { "type": "string", "maxLength": 600 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "title",
+        "category",
+        "mediaType",
+        "mediaUrl",
+        "thumbnailUrl",
+        "description",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Review": {
+      "title": "Review",
+      "description": "Customer review. Publicly readable only when status == approved; PII email isolated in review_submissions_private.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "projectName": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "rating": { "type": "integer", "minimum": 1, "maximum": 5 },
+        "reviewText": { "type": "string", "minLength": 10, "maxLength": 1500 },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "verified": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "projectName", "rating", "reviewText", "status", "verified", "createdAt", "updatedAt"]
+    },
+    "ReviewPrivateEmail": {
+      "title": "ReviewPrivateEmail",
+      "description": "Split-collection admin-only PII record storing reviewer verification email.",
+      "type": "object",
+      "properties": {
+        "reviewId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["reviewId", "email", "createdAt"]
+    },
+    "Enquiry": {
+      "title": "Enquiry",
+      "description": "Private customer project enquiry readable only by admins or the authenticated verified customer who submitted it.",
+      "type": "object",
+      "properties": {
+        "enquiryId": { "type": "string", "pattern": "^RKZ-[0-9]{6}-[A-Z0-9]{4,8}$" },
+        "userId": { "type": "string", "maxLength": 128 },
+        "customerName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "whatsapp": { "type": "string", "minLength": 7, "maxLength": 30 },
+        "businessName": { "type": "string", "maxLength": 140 },
+        "projectCategory": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "projectDescription": { "type": "string", "minLength": 10, "maxLength": 3000 },
+        "budget": { "type": "string", "maxLength": 80 },
+        "deadline": { "type": "string", "maxLength": 80 },
+        "attachmentUrls": { "type": "array", "items": { "type": "string", "maxLength": 1000 }, "maxItems": 5 },
+        "status": {
+          "type": "string",
+          "enum": ["new", "reviewing", "quoted", "in_progress", "completed", "archived"]
+        },
+        "statusNote": { "type": "string", "maxLength": 500 },
+        "internalNotes": { "type": "string", "maxLength": 2000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "enquiryId",
+        "userId",
+        "customerName",
+        "email",
+        "whatsapp",
+        "businessName",
+        "projectCategory",
+        "projectDescription",
+        "budget",
+        "deadline",
+        "attachmentUrls",
+        "status",
+        "statusNote",
+        "internalNotes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "EnquiryStatus": {
+      "title": "EnquiryStatus",
+      "description": "Non-PII enquiry tracking record keyed by enquiryId so customers can check progress by exact Enquiry ID without exposing personal data.",
+      "type": "object",
+      "properties": {
+        "enquiryId": { "type": "string", "pattern": "^RKZ-[0-9]{6}-[A-Z0-9]{4,8}$" },
+        "projectCategory": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "status": {
+          "type": "string",
+          "enum": ["new", "reviewing", "quoted", "in_progress", "completed", "archived"]
+        },
+        "statusNote": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["enquiryId", "projectCategory", "status", "statusNote", "createdAt", "updatedAt"]
+    },
+    "EnquiryAttachment": {
+      "title": "EnquiryAttachment",
+      "description": "Uploaded enquiry attachment record stored in /enquiryAttachments/{attachmentId}.",
+      "type": "object",
+      "properties": {
+        "enquiryId": { "type": "string", "pattern": "^RKZ-[0-9]{6}-[A-Z0-9]{4,8}$" },
+        "userId": { "type": "string", "maxLength": 128 },
+        "fileName": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "fileUrl": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "storagePath": { "type": "string", "maxLength": 400 },
+        "mimeType": { "type": "string", "minLength": 3, "maxLength": 100 },
+        "fileSize": { "type": "integer", "minimum": 1, "maximum": 8388608 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["enquiryId", "userId", "fileName", "fileUrl", "storagePath", "mimeType", "fileSize", "createdAt"]
+    },
+    "SocialLink": {
+      "title": "SocialLink",
+      "description": "Official RIKZEN social media and direct contact channel.",
+      "type": "object",
+      "properties": {
+        "platform": {
+          "type": "string",
+          "enum": ["instagram", "facebook", "telegram", "discord", "whatsapp", "email"]
+        },
+        "label": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "url": { "type": "string", "maxLength": 1000 },
+        "handle": { "type": "string", "maxLength": 120 },
+        "visible": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["platform", "label", "url", "handle", "visible", "updatedAt"]
+    },
+    "WebsiteSettings": {
+      "title": "WebsiteSettings",
+      "description": "Global site configuration, branding, contact info, and SEO metadata.",
+      "type": "object",
+      "properties": {
+        "companyName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "tagline": { "type": "string", "minLength": 5, "maxLength": 200 },
+        "heroHeadline": { "type": "string", "minLength": 10, "maxLength": 180 },
+        "heroSubtitle": { "type": "string", "minLength": 10, "maxLength": 500 },
+        "logoUrl": { "type": "string", "maxLength": 1000 },
+        "contactEmail": { "type": "string", "format": "email", "maxLength": 200 },
+        "whatsappNumber": { "type": "string", "minLength": 7, "maxLength": 30 },
+        "location": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "seoTitle": { "type": "string", "minLength": 5, "maxLength": 160 },
+        "seoDescription": { "type": "string", "minLength": 10, "maxLength": 320 },
+        "seoKeywords": { "type": "string", "maxLength": 500 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "companyName",
+        "tagline",
+        "heroHeadline",
+        "heroSubtitle",
+        "logoUrl",
+        "contactEmail",
+        "whatsappNumber",
+        "location",
+        "seoTitle",
+        "seoDescription",
+        "seoKeywords",
+        "updatedAt"
+      ]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "Admin-only notification created atomically with new customer enquiries or reviews.",
+      "type": "object",
+      "properties": {
+        "type": { "type": "string", "enum": ["new_enquiry", "new_review", "system"] },
+        "title": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "message": { "type": "string", "minLength": 2, "maxLength": 320 },
+        "referenceId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["type", "title", "message", "referenceId", "read", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{uid}": {
+      "schema": { "$ref": "#/entities/User" },
+      "description": "Private authenticated user profile documents (owner or admin only)."
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminRole" },
+      "description": "Locked administrator registry managed exclusively by authorized admins or Cloud Functions."
+    },
+    "/services/{serviceId}": {
+      "schema": { "$ref": "#/entities/Service" },
+      "description": "Publicly readable service catalog; admin-only writes."
+    },
+    "/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/Project" },
+      "description": "Publicly readable client projects; admin-only writes."
+    },
+    "/projectMedia/{mediaId}": {
+      "schema": { "$ref": "#/entities/ProjectMedia" },
+      "description": "Publicly readable project photos and demo videos; admin-only writes."
+    },
+    "/gallery/{mediaId}": {
+      "schema": { "$ref": "#/entities/GalleryMedia" },
+      "description": "Publicly readable gallery photos and videos; admin-only writes."
+    },
+    "/reviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/Review" },
+      "description": "Approved public reviews; public submission creates pending unverified records paired with review_submissions_private."
+    },
+    "/review_submissions_private/{reviewId}": {
+      "schema": { "$ref": "#/entities/ReviewPrivateEmail" },
+      "description": "Admin-only private email verification records paired with /reviews/{reviewId}."
+    },
+    "/enquiries/{enquiryId}": {
+      "schema": { "$ref": "#/entities/Enquiry" },
+      "description": "Private project enquiries readable only by admins or the verified submitting customer."
+    },
+    "/enquiryStatus/{enquiryId}": {
+      "schema": { "$ref": "#/entities/EnquiryStatus" },
+      "description": "Non-PII enquiry tracking records keyed by exact enquiryId (single-doc get only for public, list for admins)."
+    },
+    "/enquiryAttachments/{attachmentId}": {
+      "schema": { "$ref": "#/entities/EnquiryAttachment" },
+      "description": "Uploaded enquiry attachment records linked to /enquiries/{enquiryId}."
+    },
+    "/socialLinks/{linkId}": {
+      "schema": { "$ref": "#/entities/SocialLink" },
+      "description": "Publicly readable official social links; admin-only writes."
+    },
+    "/websiteSettings/{docId}": {
+      "schema": { "$ref": "#/entities/WebsiteSettings" },
+      "description": "Publicly readable global branding & SEO settings; admin-only writes."
+    },
+    "/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/Notification" },
+      "description": "Admin-only notifications created atomically alongside new enquiries or reviews."
+    }
+  }
+}

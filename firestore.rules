@@ -1,0 +1,686 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // =========================================================================
+    // GLOBAL SAFETY NET: Deny everything by default unless explicitly permitted
+    // =========================================================================
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================================
+    // RIKZEN ZERO-TRUST FIRESTORE SECURITY RULES
+    // Collections:
+    //   users, admins, services, projects, projectMedia, gallery,
+    //   reviews, review_submissions_private, enquiries, enquiryStatus,
+    //   enquiryAttachments, socialLinks, websiteSettings, notifications
+    // =========================================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isAuthenticated() &&
+        request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isVerifiedUser() && request.auth.uid == uid;
+    }
+
+    function isValidId(id) {
+      return id is string &&
+        id.size() >= 1 &&
+        id.size() <= 128 &&
+        id.matches('^[a-zA-Z0-9._-]+$');
+    }
+
+    // Bootstrapped founder/owner verified accounts (read-only allowlist)
+    function isBootstrappedAdmin() {
+      return isVerifiedUser() &&
+        request.auth.token.email in [
+          'rikudatabackup@gmail.com',
+          'godrikuop@gmail.com'
+        ];
+    }
+
+    // Locked /admins/{uid} collection (never user-editable)
+    function isListedAdmin() {
+      return isVerifiedUser() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || isListedAdmin();
+    }
+
+    // Common validators synced with firebase-blueprint.json & src/lib/validation.ts
+    function validString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function validOptionalString(val, maxLen) {
+      return val is string && val.size() <= maxLen;
+    }
+
+    function validStringList(val, maxItems, maxItemLen) {
+      return val is list &&
+        val.size() <= maxItems &&
+        (val.size() == 0 || (val[0] is string && val[0].size() <= maxItemLen));
+    }
+
+    function validEmail(val) {
+      return val is string &&
+        val.size() >= 5 &&
+        val.size() <= 200 &&
+        val.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$');
+    }
+
+    function validSafeUrl(val) {
+      return val is string &&
+        val.size() <= 1000 &&
+        (
+          val == '' ||
+          val.matches('^https://.*') ||
+          val.matches('^http://.*') ||
+          val.matches('^mailto:.*') ||
+          val.matches('^/uploads/[a-zA-Z0-9._-]+$') ||
+          val.matches('^/assets/[a-zA-Z0-9._/-]+$')
+        );
+    }
+
+    function validRequiredUrl(val) {
+      return val is string &&
+        val.size() >= 1 &&
+        val.size() <= 1000 &&
+        (
+          val.matches('^https://.*') ||
+          val.matches('^http://.*') ||
+          val.matches('^/uploads/[a-zA-Z0-9._-]+$') ||
+          val.matches('^/assets/[a-zA-Z0-9._/-]+$')
+        );
+    }
+
+    function validEnquiryId(val) {
+      return val is string &&
+        val.matches('^RKZ-[0-9]{6}-[A-Z0-9]{4,8}$');
+    }
+
+    // -------------------------------------------------------------------------
+    // Entity Validators (Strict hasAll + hasOnly + bounded types)
+    // -------------------------------------------------------------------------
+
+    function isValidUserDoc(uid) {
+      let d = request.resource.data;
+      let fields = ['uid', 'displayName', 'email', 'photoURL', 'createdAt', 'updatedAt'];
+      return d.keys().hasAll(fields) &&
+        d.keys().hasOnly(fields) &&
+        d.uid == uid &&
+        validString(d.displayName, 1, 120) &&
+        validEmail(d.email) &&
+        validSafeUrl(d.photoURL) &&
+        d.createdAt is timestamp &&
+        d.updatedAt is timestamp;
+    }
+
+    function isValidAdminRole(uid) {
+      let d = request.resource.data;
+      let fields = ['uid', 'email', 'role', 'addedBy', 'createdAt'];
+      return d.keys().hasAll(fields) &&
+        d.keys().hasOnly(fields) &&
+        d.uid == uid &&
+        validEmail(d.email) &&
+        d.role in ['super_admin', 'admin'] &&
+        validString(d.addedBy, 1, 128) &&
+        d.createdAt is timestamp;
+    }
+
+    function isValidService() {
+      let d = request.resource.data;
+      let fields = [
+        'slug', 'title', 'sector', 'shortDescription', 'fullDescription',
+        'benefits', 'deliverables', 'displayOrder', 'active', 'createdAt', 'updatedAt'
+      ];
+      return d.keys().hasAll(fields) &&
+        d.keys().hasOnly(fields) &&
+        validString(d.slug, 2, 100) &&
+        validString(d.title, 2, 120) &&
+        d.sector in ['Web & Commerce', 'Hospitality', 'Education', 'Enterprise & Automation'] &&
+        validString(d.shortDescription, 10, 360) &&
+        validString(d.fullDescription, 20, 2500) &&
+        validStringList(d.benefits, 12, 220) &&
+        validStringList(d.deliverables, 12, 220) &&
+        d.displayOrder is int && d.displayOrder >= 1 && d.displayOrder <= 100 &&
+        d.active is bool &&
+        d.createdAt is timestamp &&
+        d.updatedAt is timestamp;
+    }
+
+    function isValidProject() {
+      let d = request.resource.data;
+      let fields = [
+        'title', 'slug', 'category', 'description', 'coverImage', 'screenshots',
+        'demoVideos', 'techStack', 'completionDate', 'liveDemoUrl', 'status',
+        'featured', 'createdAt', 'updatedAt'
+      ];
+      return d.keys().hasAll(fields) &&
+        d.keys().hasOnly(fields) &&
+        validString(d.title, 2, 160) &&
+        validString(d.slug, 2, 120) &&
+        validString(d.category, 2, 80) &&
+        validString(d.description, 10, 4000) &&
+        validSafeUrl(d.coverImage) &&
+        validStringList(d.screenshots, 12, 1000) &&
+        validStringList(d.demoVideos, 6, 1000) &&
+        validStringList(d.techStack, 20, 60) &&
+        validOptionalString(d.completionDate, 40) &&
+        validSafeUrl(d.liveDemoUrl) &&
+        d.status in ['completed', 'in_progress', 'maintenance'] &&
+        d.featured is bool &&
+        d.createdAt is timestamp &&
+        d.updatedAt is timestamp;
+    }
+
+    function isValidProjectMedia() {
+      let d = request.resource.data;
+      let fields = [
+        'projectId', 'mediaType', 'url', 'storagePath', 'caption', 'sortOrder', 'createdAt'
+      ];
+      return d.keys().hasAll(fields) &&
+        d.keys().hasOnly(fields) &&
+        isValidId(d.projectId) &&
+        d.mediaType in ['image', 'video'] &&
+        validRequiredUrl(d.url) &&
+        validOptionalString(d.storagePath, 400) &&
+        validOptionalString(d.caption, 240) &&
+        d.sortOrder is int && d.sortOrder >= 0 && d.sortOrder <= 100 &&
+        d.createdAt is timestamp;
+    }
+
+    function isValidGalleryMedia() {
+      let d = request.resource.data;
+      let fields = [
+        'title', 'category', 'mediaType', 'mediaUrl', 'thumbnailUrl',
+        'description', 'createdAt', 'updatedAt'
+      ];
+      return d.keys().hasAll(fields) &&
+        d.keys().hasOnly(fields) &&
+        validString(d.title, 2, 140) &&
+        validString(d.category, 2, 60) &&
+        d.mediaType in ['image', 'video'] &&
+        validRequiredUrl(d.mediaUrl) &&
+        validSafeUrl(d.thumbnailUrl) &&
+        validOptionalString(d.description, 600) &&
+        d.createdAt is timestamp &&
+        d.updatedAt is timestamp;
+    }
+
+    function isValidReviewCore(d) {
+      let fields = [
+        'name', 'projectName', 'rating', 'reviewText',
+        'status', 'verified', 'createdAt', 'updatedAt'
+      ];
+      return d.keys().hasAll(fields) &&
+        d.keys().hasOnly(fields) &&
+        validString(d.name, 2, 100) &&
+        validString(d.projectName, 2, 140) &&
+        d.rating is int && d.rating >= 1 && d.rating <= 5 &&
+        validString(d.reviewText, 10, 1500) &&
+        d.status in ['pending', 'approved', 'rejected'] &&
+        d.verified is bool &&
+        d.createdAt is timestamp &&
+        d.updatedAt is timestamp;
+    }
+
+    function isValidPublicReviewCreate(reviewId) {
+      let d = request.resource.data;
+      return isValidReviewCore(d) &&
+        d.status == 'pending' &&
+        d.verified == false &&
+        d.createdAt == request.time &&
+        d.updatedAt == request.time &&
+        existsAfter(/databases/$(database)/documents/review_submissions_private/$(reviewId));
+    }
+
+    function isValidReviewPrivateCreate(reviewId) {
+      let d = request.resource.data;
+      let fields = ['reviewId', 'email', 'createdAt'];
+      return d.keys().hasAll(fields) &&
+        d.keys().hasOnly(fields) &&
+        d.reviewId == reviewId &&
+        validEmail(d.email) &&
+        d.createdAt == request.time &&
+        existsAfter(/databases/$(database)/documents/reviews/$(reviewId));
+    }
+
+    function isValidEnquiryCore(d, enquiryId) {
+      let fields = [
+        'enquiryId', 'userId', 'customerName', 'email', 'whatsapp', 'businessName',
+        'projectCategory', 'projectDescription', 'budget', 'deadline',
+        'attachmentUrls', 'status', 'statusNote', 'internalNotes',
+        'createdAt', 'updatedAt'
+      ];
+      return d.keys().hasAll(fields) &&
+        d.keys().hasOnly(fields) &&
+        validEnquiryId(enquiryId) &&
+        d.enquiryId == enquiryId &&
+        validOptionalString(d.userId, 128) &&
+        validString(d.customerName, 2, 120) &&
+        validEmail(d.email) &&
+        validString(d.whatsapp, 7, 30) &&
+        validOptionalString(d.businessName, 140) &&
+        validString(d.projectCategory, 2, 100) &&
+        validString(d.projectDescription, 10, 3000) &&
+        validOptionalString(d.budget, 80) &&
+        validOptionalString(d.deadline, 80) &&
+        validStringList(d.attachmentUrls, 5, 1000) &&
+        d.status in ['new', 'reviewing', 'quoted', 'in_progress', 'completed', 'archived'] &&
+        validOptionalString(d.statusNote, 500) &&
+        validOptionalString(d.internalNotes, 2000) &&
+        d.createdAt is timestamp &&
+        d.updatedAt is timestamp;
+    }
+
+    function isValidPublicEnquiryCreate(enquiryId) {
+      let d = request.resource.data;
+      return isValidEnquiryCore(d, enquiryId) &&
+        d.status == 'new' &&
+        d.statusNote == '' &&
+        d.internalNotes == '' &&
+        (d.userId == '' || (isVerifiedUser() && d.userId == request.auth.uid)) &&
+        d.createdAt == request.time &&
+        d.updatedAt == request.time &&
+        existsAfter(/databases/$(database)/documents/enquiryStatus/$(enquiryId));
+    }
+
+    function isValidEnquiryStatusCore(d, enquiryId) {
+      let fields = [
+        'enquiryId', 'projectCategory', 'status', 'statusNote', 'createdAt', 'updatedAt'
+      ];
+      return d.keys().hasAll(fields) &&
+        d.keys().hasOnly(fields) &&
+        validEnquiryId(enquiryId) &&
+        d.enquiryId == enquiryId &&
+        validString(d.projectCategory, 2, 100) &&
+        d.status in ['new', 'reviewing', 'quoted', 'in_progress', 'completed', 'archived'] &&
+        validOptionalString(d.statusNote, 500) &&
+        d.createdAt is timestamp &&
+        d.updatedAt is timestamp;
+    }
+
+    function isValidPublicEnquiryStatusCreate(enquiryId) {
+      let d = request.resource.data;
+      return isValidEnquiryStatusCore(d, enquiryId) &&
+        d.status == 'new' &&
+        d.statusNote == '' &&
+        d.createdAt == request.time &&
+        d.updatedAt == request.time &&
+        existsAfter(/databases/$(database)/documents/enquiries/$(enquiryId));
+    }
+
+    function isValidEnquiryAttachmentCreate() {
+      let d = request.resource.data;
+      let fields = [
+        'enquiryId', 'userId', 'fileName', 'fileUrl', 'storagePath',
+        'mimeType', 'fileSize', 'createdAt'
+      ];
+      return d.keys().hasAll(fields) &&
+        d.keys().hasOnly(fields) &&
+        validEnquiryId(d.enquiryId) &&
+        (d.userId == '' || (isVerifiedUser() && d.userId == request.auth.uid)) &&
+        validString(d.fileName, 1, 160) &&
+        validRequiredUrl(d.fileUrl) &&
+        validOptionalString(d.storagePath, 400) &&
+        validString(d.mimeType, 3, 100) &&
+        d.fileSize is int && d.fileSize >= 1 && d.fileSize <= 8388608 &&
+        d.createdAt == request.time &&
+        existsAfter(/databases/$(database)/documents/enquiries/$(d.enquiryId));
+    }
+
+    function isValidSocialLink() {
+      let d = request.resource.data;
+      let fields = ['platform', 'label', 'url', 'handle', 'visible', 'updatedAt'];
+      return d.keys().hasAll(fields) &&
+        d.keys().hasOnly(fields) &&
+        d.platform in ['instagram', 'facebook', 'telegram', 'discord', 'whatsapp', 'email'] &&
+        validString(d.label, 2, 40) &&
+        validSafeUrl(d.url) &&
+        validOptionalString(d.handle, 120) &&
+        d.visible is bool &&
+        d.updatedAt is timestamp;
+    }
+
+    function isValidWebsiteSettings() {
+      let d = request.resource.data;
+      let fields = [
+        'companyName', 'tagline', 'heroHeadline', 'heroSubtitle', 'logoUrl',
+        'contactEmail', 'whatsappNumber', 'location', 'seoTitle',
+        'seoDescription', 'seoKeywords', 'updatedAt'
+      ];
+      return d.keys().hasAll(fields) &&
+        d.keys().hasOnly(fields) &&
+        validString(d.companyName, 2, 80) &&
+        validString(d.tagline, 5, 200) &&
+        validString(d.heroHeadline, 10, 180) &&
+        validString(d.heroSubtitle, 10, 500) &&
+        validSafeUrl(d.logoUrl) &&
+        validEmail(d.contactEmail) &&
+        validString(d.whatsappNumber, 7, 30) &&
+        validString(d.location, 2, 140) &&
+        validString(d.seoTitle, 5, 160) &&
+        validString(d.seoDescription, 10, 320) &&
+        validOptionalString(d.seoKeywords, 500) &&
+        d.updatedAt is timestamp;
+    }
+
+    function isValidNotificationCore(d) {
+      let fields = ['type', 'title', 'message', 'referenceId', 'read', 'createdAt'];
+      return d.keys().hasAll(fields) &&
+        d.keys().hasOnly(fields) &&
+        d.type in ['new_enquiry', 'new_review', 'system'] &&
+        validString(d.title, 2, 140) &&
+        validString(d.message, 2, 320) &&
+        validString(d.referenceId, 1, 128) &&
+        d.read is bool &&
+        d.createdAt is timestamp;
+    }
+
+    function isValidPublicNotificationCreate(notificationId) {
+      let d = request.resource.data;
+      return isValidNotificationCore(d) &&
+        d.read == false &&
+        d.createdAt == request.time &&
+        (
+          (
+            d.type == 'new_enquiry' &&
+            validEnquiryId(d.referenceId) &&
+            notificationId == ('enq-' + d.referenceId) &&
+            existsAfter(/databases/$(database)/documents/enquiries/$(d.referenceId))
+          ) ||
+          (
+            d.type == 'new_review' &&
+            notificationId == ('rev-' + d.referenceId) &&
+            existsAfter(/databases/$(database)/documents/reviews/$(d.referenceId))
+          )
+        );
+    }
+
+    // =========================================================================
+    // Collection Match Blocks
+    // =========================================================================
+
+    // Connectivity probe
+    match /test/connection {
+      allow get: if true;
+      allow list, write: if false;
+    }
+
+    // 1. Users (private user profiles, zero role fields)
+    match /users/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(uid) &&
+        isOwner(uid) &&
+        isValidUserDoc(uid) &&
+        request.resource.data.createdAt == request.time &&
+        request.resource.data.updatedAt == request.time;
+      allow update: if isValidId(uid) &&
+        isOwner(uid) &&
+        isValidUserDoc(uid) &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'displayName', 'email', 'photoURL', 'updatedAt'
+        ]) &&
+        request.resource.data.uid == resource.data.uid &&
+        request.resource.data.createdAt == resource.data.createdAt &&
+        request.resource.data.updatedAt == request.time;
+      allow delete: if isValidId(uid) && isAdmin();
+    }
+
+    // 2. Admins (locked registry — never user-editable)
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(uid) &&
+        isAdmin() &&
+        isValidAdminRole(uid) &&
+        request.resource.data.createdAt == request.time;
+      allow update: if isValidId(uid) &&
+        isAdmin() &&
+        isValidAdminRole(uid) &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'email', 'role', 'addedBy', 'createdAt'
+        ]) &&
+        request.resource.data.uid == resource.data.uid;
+      allow delete: if isValidId(uid) && isAdmin() && uid != request.auth.uid;
+    }
+
+    // 3. Services (public catalog, admin writes)
+    match /services/{serviceId} {
+      allow get: if isValidId(serviceId);
+      allow list: if true;
+      allow create: if isValidId(serviceId) &&
+        isAdmin() &&
+        isValidService() &&
+        request.resource.data.createdAt == request.time &&
+        request.resource.data.updatedAt == request.time;
+      allow update: if isValidId(serviceId) &&
+        isAdmin() &&
+        isValidService() &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'slug', 'title', 'sector', 'shortDescription', 'fullDescription',
+          'benefits', 'deliverables', 'displayOrder', 'active', 'createdAt', 'updatedAt'
+        ]) &&
+        request.resource.data.updatedAt == request.time;
+      allow delete: if isValidId(serviceId) && isAdmin();
+    }
+
+    // 4. Projects (public portfolio, admin writes)
+    match /projects/{projectId} {
+      allow get: if isValidId(projectId);
+      allow list: if true;
+      allow create: if isValidId(projectId) &&
+        isAdmin() &&
+        isValidProject() &&
+        request.resource.data.createdAt == request.time &&
+        request.resource.data.updatedAt == request.time;
+      allow update: if isValidId(projectId) &&
+        isAdmin() &&
+        isValidProject() &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'title', 'slug', 'category', 'description', 'coverImage', 'screenshots',
+          'demoVideos', 'techStack', 'completionDate', 'liveDemoUrl', 'status',
+          'featured', 'updatedAt'
+        ]) &&
+        request.resource.data.createdAt == resource.data.createdAt &&
+        request.resource.data.updatedAt == request.time;
+      allow delete: if isValidId(projectId) && isAdmin();
+    }
+
+    // 5. Project Media (public photos/videos linked to projectId, admin writes)
+    match /projectMedia/{mediaId} {
+      allow get: if isValidId(mediaId);
+      allow list: if true;
+      allow create: if isValidId(mediaId) &&
+        isAdmin() &&
+        isValidProjectMedia() &&
+        request.resource.data.createdAt == request.time &&
+        existsAfter(/databases/$(database)/documents/projects/$(request.resource.data.projectId));
+      allow update: if isValidId(mediaId) &&
+        isAdmin() &&
+        isValidProjectMedia() &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'mediaType', 'url', 'storagePath', 'caption', 'sortOrder'
+        ]) &&
+        request.resource.data.projectId == resource.data.projectId &&
+        request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if isValidId(mediaId) && isAdmin();
+    }
+
+    // 6. Gallery (public photos/videos, admin writes)
+    match /gallery/{mediaId} {
+      allow get: if isValidId(mediaId);
+      allow list: if true;
+      allow create: if isValidId(mediaId) &&
+        isAdmin() &&
+        isValidGalleryMedia() &&
+        request.resource.data.createdAt == request.time &&
+        request.resource.data.updatedAt == request.time;
+      allow update: if isValidId(mediaId) &&
+        isAdmin() &&
+        isValidGalleryMedia() &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'title', 'category', 'mediaType', 'mediaUrl', 'thumbnailUrl',
+          'description', 'updatedAt'
+        ]) &&
+        request.resource.data.createdAt == resource.data.createdAt &&
+        request.resource.data.updatedAt == request.time;
+      allow delete: if isValidId(mediaId) && isAdmin();
+    }
+
+    // 7. Reviews (publicly readable ONLY when approved; public creates pending + unverified)
+    match /reviews/{reviewId} {
+      allow get: if isValidId(reviewId) && (resource.data.status == 'approved' || isAdmin());
+      allow list: if resource.data.status == 'approved' || isAdmin();
+      allow create: if isValidId(reviewId) && isValidPublicReviewCreate(reviewId);
+      allow update: if isValidId(reviewId) &&
+        isAdmin() &&
+        isValidReviewCore(request.resource.data) &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'status', 'verified', 'updatedAt'
+        ]) &&
+        request.resource.data.createdAt == resource.data.createdAt &&
+        request.resource.data.updatedAt == request.time;
+      allow delete: if isValidId(reviewId) && isAdmin();
+    }
+
+    // 7b. Split PII collection for reviewer verification emails
+    match /review_submissions_private/{reviewId} {
+      allow get: if isValidId(reviewId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(reviewId) && isValidReviewPrivateCreate(reviewId);
+      allow update: if false;
+      allow delete: if isValidId(reviewId) && isAdmin();
+    }
+
+    // 8. Enquiries (strictly private: admin or verified submitting customer)
+    match /enquiries/{enquiryId} {
+      allow get: if validEnquiryId(enquiryId) && (
+        isAdmin() ||
+        (isVerifiedUser() && resource.data.userId != '' && resource.data.userId == request.auth.uid)
+      );
+      allow list: if isAdmin() ||
+        (isVerifiedUser() && resource.data.userId == request.auth.uid);
+      allow create: if isValidPublicEnquiryCreate(enquiryId);
+      allow update: if validEnquiryId(enquiryId) &&
+        isAdmin() &&
+        isValidEnquiryCore(request.resource.data, enquiryId) &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'status', 'statusNote', 'internalNotes', 'updatedAt'
+        ]) &&
+        request.resource.data.enquiryId == resource.data.enquiryId &&
+        request.resource.data.createdAt == resource.data.createdAt &&
+        request.resource.data.updatedAt == request.time;
+      allow delete: if validEnquiryId(enquiryId) && isAdmin();
+    }
+
+    // 8b. Non-PII Enquiry Status tracking collection (exact ID get only; no public list)
+    match /enquiryStatus/{enquiryId} {
+      allow get: if validEnquiryId(enquiryId);
+      allow list: if isAdmin();
+      allow create: if validEnquiryId(enquiryId) && (
+        isValidPublicEnquiryStatusCreate(enquiryId) ||
+        (
+          isAdmin() &&
+          isValidEnquiryStatusCore(request.resource.data, enquiryId) &&
+          request.resource.data.updatedAt == request.time
+        )
+      );
+      allow update: if validEnquiryId(enquiryId) &&
+        isAdmin() &&
+        isValidEnquiryStatusCore(request.resource.data, enquiryId) &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'status', 'statusNote', 'updatedAt'
+        ]) &&
+        request.resource.data.enquiryId == resource.data.enquiryId &&
+        request.resource.data.createdAt == resource.data.createdAt &&
+        request.resource.data.updatedAt == request.time;
+      allow delete: if validEnquiryId(enquiryId) && isAdmin();
+    }
+
+    // 9. Enquiry Attachments (admin or verified owner read; atomic create with enquiry)
+    match /enquiryAttachments/{attachmentId} {
+      allow get: if isValidId(attachmentId) && (
+        isAdmin() ||
+        (isVerifiedUser() && resource.data.userId != '' && resource.data.userId == request.auth.uid)
+      );
+      allow list: if isAdmin() ||
+        (isVerifiedUser() && resource.data.userId == request.auth.uid);
+      allow create: if isValidId(attachmentId) && isValidEnquiryAttachmentCreate();
+      allow update: if false;
+      allow delete: if isValidId(attachmentId) && isAdmin();
+    }
+
+    // 10. Social Links (public read, admin writes)
+    match /socialLinks/{linkId} {
+      allow get: if isValidId(linkId);
+      allow list: if true;
+      allow create: if isValidId(linkId) &&
+        isAdmin() &&
+        isValidSocialLink() &&
+        request.resource.data.platform == linkId &&
+        request.resource.data.updatedAt == request.time;
+      allow update: if isValidId(linkId) &&
+        isAdmin() &&
+        isValidSocialLink() &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'label', 'url', 'handle', 'visible', 'updatedAt'
+        ]) &&
+        request.resource.data.platform == resource.data.platform &&
+        request.resource.data.updatedAt == request.time;
+      allow delete: if isValidId(linkId) && isAdmin();
+    }
+
+    // 11. Website Settings (public read, admin writes)
+    match /websiteSettings/{docId} {
+      allow get: if docId == 'main';
+      allow list: if isAdmin();
+      allow create: if docId == 'main' &&
+        isAdmin() &&
+        isValidWebsiteSettings() &&
+        request.resource.data.updatedAt == request.time;
+      allow update: if docId == 'main' &&
+        isAdmin() &&
+        isValidWebsiteSettings() &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'companyName', 'tagline', 'heroHeadline', 'heroSubtitle', 'logoUrl',
+          'contactEmail', 'whatsappNumber', 'location', 'seoTitle',
+          'seoDescription', 'seoKeywords', 'updatedAt'
+        ]) &&
+        request.resource.data.updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // 12. Admin Notifications (admin read/update/delete; public atomic create with enquiry/review)
+    match /notifications/{notificationId} {
+      allow get: if isValidId(notificationId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(notificationId) && (
+        (
+          isAdmin() &&
+          isValidNotificationCore(request.resource.data) &&
+          request.resource.data.createdAt == request.time
+        ) ||
+        isValidPublicNotificationCreate(notificationId)
+      );
+      allow update: if isValidId(notificationId) &&
+        isAdmin() &&
+        isValidNotificationCore(request.resource.data) &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read']) &&
+        request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if isValidId(notificationId) && isAdmin();
+    }
+  }
+}

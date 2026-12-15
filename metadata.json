@@ -1,0 +1,6 @@
+{
+  "name": "RIKZEN",
+  "description": "RIKZEN — Official Technology Company Website. Turning Ideas Into Powerful Digital Experiences through custom web applications, business management systems, and software engineering.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

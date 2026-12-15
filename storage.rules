@@ -1,0 +1,81 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    function isVerifiedUser() {
+      return request.auth != null &&
+        request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() &&
+        (
+          request.auth.token.admin == true ||
+          request.auth.token.role in ['admin', 'super_admin'] ||
+          request.auth.token.email in [
+            'rikudatabackup@gmail.com',
+            'godrikuop@gmail.com'
+          ]
+        );
+    }
+
+    function isValidImage() {
+      return request.resource != null &&
+        request.resource.size > 0 &&
+        request.resource.size <= 8 * 1024 * 1024 &&
+        request.resource.contentType.matches('^image/(png|jpeg|webp|gif)$');
+    }
+
+    function isValidVideo() {
+      return request.resource != null &&
+        request.resource.size > 0 &&
+        request.resource.size <= 25 * 1024 * 1024 &&
+        request.resource.contentType.matches('^video/(mp4|webm)$');
+    }
+
+    function isValidEnquiryAttachment() {
+      return request.resource != null &&
+        request.resource.size > 0 &&
+        request.resource.size <= 8 * 1024 * 1024 &&
+        (
+          request.resource.contentType == 'application/pdf' ||
+          request.resource.contentType.matches('^image/(png|jpeg|webp|gif)$')
+        );
+    }
+
+    // Public portfolio project photos & demo videos (admin writes only)
+    match /projects/{allPaths=**} {
+      allow read: if true;
+      allow create, update: if isAdmin() && (isValidImage() || isValidVideo());
+      allow delete: if isAdmin();
+    }
+
+    // Public gallery photos & videos (admin writes only)
+    match /gallery/{allPaths=**} {
+      allow read: if true;
+      allow create, update: if isAdmin() && (isValidImage() || isValidVideo());
+      allow delete: if isAdmin();
+    }
+
+    // Public company logo / branding assets (admin writes only)
+    match /branding/{allPaths=**} {
+      allow read: if true;
+      allow create, update: if isAdmin() && isValidImage();
+      allow delete: if isAdmin();
+    }
+
+    // Customer enquiry attachments (public upload <= 8 MB PDF/image; admin-only read & delete)
+    match /enquiries/{allPaths=**} {
+      allow read: if isAdmin();
+      allow create: if isValidEnquiryAttachment();
+      allow update: if false;
+      allow delete: if isAdmin();
+    }
+
+    // Default deny all other storage paths
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}
