@@ -167,7 +167,7 @@ export function ProjectDetailPage() {
                 href={project.liveDemoUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 transition-colors whitespace-nowrap"
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-medium text-white bg-[#2563EB] hover:bg-[#1D4ED8] transition-colors whitespace-nowrap"
               >
                 <span>Open Live Demo</span>
                 <ExternalLink className="w-4 h-4" />
@@ -175,7 +175,7 @@ export function ProjectDetailPage() {
             )}
             <Link
               to={`/request-quote?category=${encodeURIComponent(project.category)}`}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-medium border border-slate-300 bg-white text-slate-900 hover:bg-slate-50 transition-colors whitespace-nowrap"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-semibold text-white bg-[#E63946] hover:bg-[#D12C39] transition-colors whitespace-nowrap"
             >
               <span>Request Similar Project</span>
               <ArrowRight className="w-4 h-4" />

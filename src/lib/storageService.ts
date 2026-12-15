@@ -1,7 +1,7 @@
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { storage } from './firebase';
 
-export type StorageFolder = 'projects' | 'gallery' | 'branding' | 'enquiries';
+export type StorageFolder = 'projects' | 'gallery' | 'branding' | 'banners' | 'enquiries';
 
 export interface UploadedMediaResult {
   url: string;
@@ -43,8 +43,8 @@ export function validateUploadFile(file: File, folder: StorageFolder): void {
   const isVideo = ALLOWED_VIDEO_MIMES.has(mime);
   const isDoc = ALLOWED_DOC_MIMES.has(mime);
 
-  if (folder === 'branding' && !isImage) {
-    throw new Error('Logo must be a PNG, JPEG, WebP, or GIF image.');
+  if ((folder === 'branding' || folder === 'banners') && !isImage) {
+    throw new Error('Banner and branding files must be PNG, JPEG, WebP, or GIF images.');
   }
   if (folder === 'enquiries' && !isImage && !isDoc) {
     throw new Error('Enquiry attachments must be a PDF, PNG, JPEG, WebP, or GIF file.');

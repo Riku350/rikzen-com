@@ -5,9 +5,9 @@ import { PROCESS_STAGES } from '../data/defaults';
 export function ProcessPage() {
   return (
     <div className="bg-white">
-      <section className="border-b border-slate-200 bg-slate-50/70">
+      <section className="border-b border-slate-200 rikzen-soft-header">
         <div className="max-w-6xl mx-auto px-5 sm:px-8 py-14 lg:py-20">
-          <p className="text-sm font-medium text-blue-600">Our Process</p>
+          <p className="text-sm font-semibold text-[#E63946]">Our Process</p>
           <h1 className="mt-2.5 text-3xl sm:text-5xl font-bold tracking-tight text-slate-900 leading-[1.1] max-w-3xl">
             Clear Steps From First Call to Launch
           </h1>
@@ -23,10 +23,10 @@ export function ProcessPage() {
           {PROCESS_STAGES.map((stage) => (
             <article
               key={stage.step}
-              className="rounded-xl border border-slate-200 bg-white p-7 flex flex-col justify-between"
+              className="rounded-xl border border-slate-200 bg-white p-7 flex flex-col justify-between hover:border-[#F472B6] transition-colors"
             >
               <div>
-                <p className="text-sm font-semibold text-blue-600 tabular-nums">
+                <p className="text-sm font-semibold text-[#E63946] tabular-nums">
                   Step {stage.step}
                 </p>
                 <h2 className="mt-2 text-xl font-semibold text-slate-900">{stage.title}</h2>
@@ -55,7 +55,7 @@ export function ProcessPage() {
           </div>
           <Link
             to="/request-quote"
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 transition-colors whitespace-nowrap"
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-semibold text-white bg-[#E63946] hover:bg-[#D12C39] transition-colors whitespace-nowrap"
           >
             <span>Get a Quote</span>
             <ArrowRight className="w-4 h-4" />

@@ -323,6 +323,47 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["category", "question", "answer", "active", "displayOrder", "createdAt", "updatedAt"]
+    },
+    "HomepageBanner": {
+      "title": "HomepageBanner",
+      "description": "Admin-managed homepage hero banner with draft/publish workflow, desktop & mobile imagery, and rollback snapshot.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "subtitle": { "type": "string", "maxLength": 160 },
+        "description": { "type": "string", "maxLength": 500 },
+        "desktopImageUrl": { "type": "string", "maxLength": 1000 },
+        "mobileImageUrl": { "type": "string", "maxLength": 1000 },
+        "buttonText": { "type": "string", "maxLength": 60 },
+        "buttonUrl": { "type": "string", "maxLength": 1000 },
+        "textAlignment": { "type": "string", "enum": ["left", "center", "right"] },
+        "imagePosition": { "type": "string", "enum": ["center", "top", "bottom", "left", "right"] },
+        "overlayOpacity": { "type": "integer", "minimum": 0, "maximum": 85 },
+        "displayOrder": { "type": "integer", "minimum": 1, "maximum": 100 },
+        "isActive": { "type": "boolean" },
+        "publicationStatus": { "type": "string", "enum": ["draft", "published"] },
+        "previousPublishedVersion": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "title",
+        "subtitle",
+        "description",
+        "desktopImageUrl",
+        "mobileImageUrl",
+        "buttonText",
+        "buttonUrl",
+        "textAlignment",
+        "imagePosition",
+        "overlayOpacity",
+        "displayOrder",
+        "isActive",
+        "publicationStatus",
+        "previousPublishedVersion",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -385,6 +426,10 @@
     "/aiKnowledge/{entryId}": {
       "schema": { "$ref": "#/entities/AiKnowledge" },
       "description": "Publicly readable approved FAQs and company knowledge for RIKZEN AI; admin-only writes."
+    },
+    "/homepageBanners/{bannerId}": {
+      "schema": { "$ref": "#/entities/HomepageBanner" },
+      "description": "Homepage banners; publicly readable only when published, admin-only draft/publish/reorder/delete."
     }
   }
 }

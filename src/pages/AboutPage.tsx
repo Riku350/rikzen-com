@@ -37,10 +37,10 @@ export function AboutPage() {
   return (
     <div className="bg-white">
       {/* Intro Split */}
-      <section className="border-b border-slate-200 bg-slate-50/70">
+      <section className="border-b border-slate-200 rikzen-soft-header">
         <div className="max-w-6xl mx-auto px-5 sm:px-8 py-14 lg:py-20 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
           <div className="lg:col-span-7">
-            <p className="text-sm font-medium text-blue-600">About RIKZEN</p>
+            <p className="text-sm font-semibold text-[#E63946]">About RIKZEN</p>
             <h1 className="mt-2.5 text-3xl sm:text-5xl font-bold tracking-tight text-slate-900 leading-[1.1]">
               Simple, Dependable Software Built for Growing Businesses
             </h1>
@@ -60,14 +60,14 @@ export function AboutPage() {
             <div className="mt-7 flex flex-wrap items-center gap-3.5">
               <Link
                 to="/request-quote"
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 transition-colors whitespace-nowrap"
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-semibold text-white bg-[#E63946] hover:bg-[#D12C39] transition-colors whitespace-nowrap"
               >
                 <span>Start Your Project</span>
                 <ArrowRight className="w-4 h-4" />
               </Link>
               <Link
                 to="/services"
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-medium border border-slate-300 bg-white text-slate-900 hover:bg-slate-50 transition-colors whitespace-nowrap"
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-medium border border-[#2563EB]/30 bg-white text-[#2563EB] hover:bg-[#EFF6FF] transition-colors whitespace-nowrap"
               >
                 Explore Services
               </Link>
@@ -128,9 +128,9 @@ export function AboutPage() {
             return (
               <div
                 key={item.title}
-                className="rounded-xl border border-slate-200 bg-white p-6 sm:p-7"
+                className="rounded-xl border border-slate-200 bg-white p-6 sm:p-7 hover:border-[#F472B6] transition-colors"
               >
-                <div className="w-10 h-10 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center">
+                <div className="w-10 h-10 rounded-lg bg-[#EFF6FF] text-[#2563EB] flex items-center justify-center border border-[#F472B6]/25">
                   <Icon className="w-5 h-5" strokeWidth={1.75} />
                 </div>
                 <h3 className="mt-4 text-lg font-semibold text-slate-900">{item.title}</h3>
@@ -142,10 +142,10 @@ export function AboutPage() {
       </section>
 
       {/* Development Process */}
-      <section className="border-t border-slate-200 bg-slate-50/70">
+      <section className="border-t border-slate-200 rikzen-soft-band">
         <div className="max-w-6xl mx-auto px-5 sm:px-8 py-16 lg:py-20">
           <div className="max-w-2xl">
-            <p className="text-sm font-medium text-blue-600">Development Process</p>
+            <p className="text-sm font-semibold text-[#E63946]">Development Process</p>
             <h2 className="mt-2 text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
               Four Simple Steps From Idea to Launch
             </h2>

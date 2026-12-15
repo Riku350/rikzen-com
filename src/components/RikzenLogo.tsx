@@ -44,7 +44,7 @@ export function RikzenLogo({
           className={`${iconDim} shrink-0`}
           aria-hidden="true"
         >
-          <rect x="2" y="2" width="32" height="32" rx="8" fill="#EFF6FF" stroke="#BFDBFE" strokeWidth="1.25" />
+          <rect x="2" y="2" width="32" height="32" rx="8" fill="#FFFFFF" stroke="#E2E8F0" strokeWidth="1.25" />
           <path
             d="M14.5 14L9.5 9M21.5 14L26.5 9M13.5 18L7.5 16.5M22.5 18L28.5 16.5M13.5 20.5L7.5 22.5M22.5 20.5L28.5 22.5M15 23.5L10.5 28.5M21 23.5L25.5 28.5"
             stroke="#2563EB"
@@ -52,7 +52,9 @@ export function RikzenLogo({
             strokeLinecap="round"
           />
           <polygon points="18,10.5 22.5,17 18,25.5 13.5,17" fill="#2563EB" />
-          <circle cx="18" cy="16.5" r="1.75" fill="#FFFFFF" />
+          <polygon points="18,10.5 22.5,17 18,17" fill="#F472B6" fillOpacity="0.85" />
+          <circle cx="18" cy="17" r="2.1" fill="#E63946" />
+          <circle cx="18" cy="17" r="0.85" fill="#FFFFFF" />
         </svg>
       )}
       {showWordmark && (

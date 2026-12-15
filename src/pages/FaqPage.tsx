@@ -25,9 +25,9 @@ export function FaqPage() {
 
   return (
     <div className="bg-white">
-      <section className="border-b border-slate-200 bg-slate-50/70">
+      <section className="border-b border-slate-200 rikzen-soft-header">
         <div className="max-w-4xl mx-auto px-5 sm:px-8 py-14 lg:py-20">
-          <p className="text-sm font-medium text-blue-600">FAQ</p>
+          <p className="text-sm font-semibold text-[#E63946]">FAQ</p>
           <h1 className="mt-2.5 text-3xl sm:text-5xl font-bold tracking-tight text-slate-900 leading-[1.1]">
             Frequently Asked Questions
           </h1>
@@ -91,7 +91,7 @@ export function FaqPage() {
           })}
         </div>
 
-        <div className="rounded-xl border border-slate-200 bg-slate-50 p-7 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-5">
+        <div className="rounded-xl border border-pink-200/70 rikzen-soft-band p-7 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-5">
           <div>
             <h2 className="text-lg font-bold text-slate-900">Still have a question?</h2>
             <p className="mt-1 text-sm text-slate-600">
@@ -113,7 +113,7 @@ export function FaqPage() {
             </a>
             <Link
               to="/request-quote"
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 transition-colors whitespace-nowrap"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-semibold text-white bg-[#E63946] hover:bg-[#D12C39] transition-colors whitespace-nowrap"
             >
               <span>Start Quote</span>
               <ArrowRight className="w-4 h-4" />

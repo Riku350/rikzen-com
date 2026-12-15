@@ -3,6 +3,13 @@
 @theme {
   --font-display: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
   --font-sans: "DM Sans", system-ui, -apple-system, sans-serif;
+  --color-brand-red: #E63946;
+  --color-brand-red-dark: #D12C39;
+  --color-brand-pink: #F472B6;
+  --color-brand-pink-soft: #FDF2F8;
+  --color-brand-blue: #2563EB;
+  --color-brand-blue-dark: #1D4ED8;
+  --color-brand-white: #FFFFFF;
 }
 
 @layer base {
@@ -16,6 +23,7 @@
 
   body {
     overflow-x: hidden;
+    background-color: #ffffff;
   }
 
   h1, h2, h3, h4, h5, h6 {
@@ -23,4 +31,22 @@
     color: #0f172a;
     text-wrap: balance;
   }
+
+  ::selection {
+    background-color: #FCE7F3;
+    color: #0f172a;
+  }
 }
+
+.rikzen-soft-header {
+  background: linear-gradient(135deg, #FFFFFF 0%, #FFF7FA 52%, #EFF6FF 100%);
+}
+
+.rikzen-soft-band {
+  background: linear-gradient(180deg, #FAFAFC 0%, #FFF9FB 100%);
+}
+
+.rikzen-accent-bar {
+  background: linear-gradient(90deg, #2563EB 0%, #F472B6 55%, #E63946 100%);
+}
+

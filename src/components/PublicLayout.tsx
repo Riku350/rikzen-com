@@ -39,12 +39,13 @@ export function PublicLayout({ children }: { children: ReactNode }) {
     <div className="min-h-screen flex flex-col bg-white text-slate-900">
       {/* Clean Sticky 3-Zone Header */}
       <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-sm border-b border-slate-200">
+        <div className="h-0.5 w-full rikzen-accent-bar" aria-hidden="true" />
         <div className="max-w-6xl mx-auto px-5 sm:px-6 h-16 flex items-center justify-between gap-6">
           {/* Left: RIKZEN Logo */}
           <Link
             to="/"
             onClick={() => setMobileOpen(false)}
-            className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 rounded-md shrink-0"
+            className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] rounded-md shrink-0"
           >
             <RikzenLogo
               logoUrl={settings.logoUrl}
@@ -63,8 +64,8 @@ export function PublicLayout({ children }: { children: ReactNode }) {
                 className={({ isActive }) =>
                   `text-sm font-medium whitespace-nowrap shrink-0 transition-colors py-1 border-b-2 ${
                     isActive
-                      ? 'text-blue-600 border-blue-600'
-                      : 'text-slate-600 border-transparent hover:text-slate-900'
+                      ? 'text-[#2563EB] border-[#2563EB]'
+                      : 'text-slate-600 border-transparent hover:text-[#2563EB]'
                   }`
                 }
               >
@@ -77,7 +78,7 @@ export function PublicLayout({ children }: { children: ReactNode }) {
           <div className="flex items-center gap-3 shrink-0">
             <Link
               to="/request-quote"
-              className="hidden sm:inline-flex items-center justify-center px-4 py-2 rounded-lg text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 transition-colors whitespace-nowrap shrink-0"
+              className="hidden sm:inline-flex items-center justify-center px-4 py-2 rounded-lg text-sm font-semibold text-white bg-[#E63946] hover:bg-[#D12C39] transition-colors whitespace-nowrap shrink-0"
             >
               Get a Quote
             </Link>
@@ -137,7 +138,7 @@ export function PublicLayout({ children }: { children: ReactNode }) {
               <Link
                 to="/request-quote"
                 onClick={() => setMobileOpen(false)}
-                className="w-full inline-flex items-center justify-center px-4 py-3 rounded-lg text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 transition-colors"
+                className="w-full inline-flex items-center justify-center px-4 py-3 rounded-lg text-sm font-semibold text-white bg-[#E63946] hover:bg-[#D12C39] transition-colors"
               >
                 Get a Quote
               </Link>
@@ -161,7 +162,7 @@ export function PublicLayout({ children }: { children: ReactNode }) {
       <main className="flex-1">{children}</main>
 
       {/* Clean Structured Light Footer */}
-      <footer className="border-t border-slate-200 bg-slate-50">
+      <footer className="border-t border-slate-200 rikzen-soft-band">
         <div className="max-w-6xl mx-auto px-5 sm:px-6 py-14">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-10">
             {/* Company Info */}
@@ -264,7 +265,7 @@ export function PublicLayout({ children }: { children: ReactNode }) {
                       rel={item.platform === 'email' ? undefined : 'noopener noreferrer'}
                       aria-label={item.label}
                       title={item.handle ? `${item.label}: ${item.handle}` : item.label}
-                      className="w-9 h-9 rounded-lg border border-slate-200 bg-white hover:border-blue-400 inline-flex items-center justify-center transition-colors"
+                      className="w-9 h-9 rounded-lg border border-slate-200 bg-white hover:border-[#F472B6] hover:bg-[#FDF2F8]/60 inline-flex items-center justify-center transition-colors"
                     >
                       <SocialPlatformIcon platform={item.platform} className="w-4 h-4" />
                     </a>

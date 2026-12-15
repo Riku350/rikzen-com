@@ -261,9 +261,9 @@ export function RequestQuotePage() {
 
   return (
     <div className="bg-white">
-      <section className="border-b border-slate-200 bg-slate-50/70">
+      <section className="border-b border-slate-200 rikzen-soft-header">
         <div className="max-w-4xl mx-auto px-5 sm:px-8 py-12 lg:py-16">
-          <p className="text-sm font-medium text-blue-600">Smart Project Enquiry</p>
+          <p className="text-sm font-semibold text-[#E63946]">Smart Project Enquiry</p>
           <h1 className="mt-2 text-3xl sm:text-5xl font-bold tracking-tight text-slate-900 leading-[1.1]">
             Start Your Project With RIKZEN
           </h1>
@@ -368,7 +368,7 @@ export function RequestQuotePage() {
 
               <div className="w-full h-2 rounded-full bg-slate-100 overflow-hidden">
                 <div
-                  className="h-full bg-blue-600 transition-all duration-200"
+                  className="h-full rikzen-accent-bar transition-all duration-200"
                   style={{ width: `${progressPercent}%` }}
                 />
               </div>
@@ -870,7 +870,7 @@ export function RequestQuotePage() {
                   <button
                     type="submit"
                     disabled={submitting || uploadingFile}
-                    className="inline-flex items-center gap-2 px-7 py-3 rounded-lg text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-60 transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-2 px-7 py-3 rounded-lg text-sm font-semibold text-white bg-[#E63946] hover:bg-[#D12C39] disabled:opacity-60 transition-colors cursor-pointer"
                   >
                     <span>{submitting ? 'Submitting...' : 'Submit Project Enquiry'}</span>
                     <Check className="w-4 h-4" />

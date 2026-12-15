@@ -179,10 +179,10 @@ export function RikzenAiAssistant() {
             type="button"
             onClick={() => setOpen(true)}
             aria-label="Open RIKZEN AI Assistant"
-            className="inline-flex items-center gap-2.5 h-12 px-4 rounded-full bg-slate-900 text-white hover:bg-slate-800 shadow-lg border border-slate-800 transition-transform duration-150 hover:-translate-y-0.5 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
+            className="inline-flex items-center gap-2.5 h-12 px-4 rounded-full bg-[#2563EB] text-white hover:bg-[#1D4ED8] shadow-lg border border-[#F472B6]/40 transition-transform duration-150 hover:-translate-y-0.5 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2"
           >
-            <Bot className="w-5 h-5 text-blue-400 shrink-0" />
-            <span className="text-sm font-medium whitespace-nowrap">RIKZEN AI</span>
+            <Bot className="w-5 h-5 text-white shrink-0" />
+            <span className="text-sm font-semibold whitespace-nowrap">RIKZEN AI</span>
           </button>
         )}
 
@@ -207,10 +207,11 @@ export function RikzenAiAssistant() {
           className="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-50 w-[calc(100vw-2rem)] sm:w-[390px] max-h-[min(600px,calc(100vh-5rem))] flex flex-col rounded-2xl border border-slate-200 bg-white shadow-2xl overflow-hidden"
         >
           {/* Header */}
-          <div className="px-4 py-3.5 bg-slate-900 text-white flex items-center justify-between gap-3 shrink-0">
+          <div className="h-0.5 w-full rikzen-accent-bar shrink-0" aria-hidden="true" />
+          <div className="px-4 py-3.5 bg-[#0F172A] text-white flex items-center justify-between gap-3 shrink-0">
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-9 h-9 rounded-xl bg-blue-600/20 border border-blue-500/30 flex items-center justify-center shrink-0">
-                <Bot className="w-5 h-5 text-blue-300" />
+              <div className="w-9 h-9 rounded-xl bg-[#2563EB]/25 border border-[#F472B6]/40 flex items-center justify-center shrink-0">
+                <Bot className="w-5 h-5 text-[#F472B6]" />
               </div>
               <div className="min-w-0">
                 <h2 className="text-sm font-semibold text-white truncate">RIKZEN AI</h2>
@@ -271,7 +272,7 @@ export function RikzenAiAssistant() {
                             onClick={() =>
                               handleOpenQuote(msg.recommendedService, msg.enquirySummary)
                             }
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-white bg-blue-600 hover:bg-blue-700 transition-colors cursor-pointer"
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-white bg-[#E63946] hover:bg-[#D12C39] transition-colors cursor-pointer"
                           >
                             <span>
                               {msg.recommendedService

@@ -5,7 +5,6 @@ import {
   Clock,
   LogOut,
   Mail,
-  MessageCircle,
   RefreshCw,
   Search,
   ShieldCheck,
@@ -15,6 +14,7 @@ import { useAuth } from '../context/AuthContext';
 import { useSiteData } from '../context/SiteDataContext';
 import { fetchMyEnquiries, lookupEnquiryStatus } from '../lib/firestoreService';
 import { formatWhatsAppUrl } from '../lib/validation';
+import { WhatsAppBrandIcon } from '../components/SocialBrandIcons';
 import type { EnquiryItem, EnquiryStatus, EnquiryStatusRecord } from '../types/rikzen';
 
 const STATUS_STEPS: { key: EnquiryStatus; label: string }[] = [
@@ -172,9 +172,9 @@ export function TrackEnquiryPage() {
 
   return (
     <div className="bg-white">
-      <section className="border-b border-slate-200 bg-slate-50/70">
+      <section className="border-b border-slate-200 rikzen-soft-header">
         <div className="max-w-5xl mx-auto px-5 sm:px-8 py-14 lg:py-20">
-          <p className="text-sm font-medium text-blue-600">Customer Portal</p>
+          <p className="text-sm font-semibold text-[#E63946]">Customer Portal</p>
           <h1 className="mt-2.5 text-3xl sm:text-5xl font-bold tracking-tight text-slate-900 leading-[1.1] max-w-3xl">
             Track Your Enquiry Status
           </h1>
@@ -300,9 +300,9 @@ export function TrackEnquiryPage() {
                   )}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 transition-colors"
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold text-white bg-[#25D366] hover:bg-[#1fb958] transition-colors"
                 >
-                  <MessageCircle className="w-4 h-4" />
+                  <WhatsAppBrandIcon className="w-4 h-4 shrink-0" monochrome />
                   <span>Follow Up on WhatsApp</span>
                 </a>
                 <Link
@@ -416,7 +416,7 @@ export function TrackEnquiryPage() {
                       </p>
                       <Link
                         to="/request-quote"
-                        className="inline-flex items-center justify-center px-4 py-2 rounded-lg text-sm font-medium text-white bg-blue-600 hover:bg-blue-700"
+                        className="inline-flex items-center justify-center px-4 py-2 rounded-lg text-sm font-semibold text-white bg-[#E63946] hover:bg-[#D12C39] transition-colors"
                       >
                         Start Your Project
                       </Link>

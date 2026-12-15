@@ -209,3 +209,42 @@ export interface AiKnowledgeItem {
   updatedAt?: Timestamp | null;
 }
 
+export type BannerTextAlignment = 'left' | 'center' | 'right';
+export type BannerImagePosition = 'center' | 'top' | 'bottom' | 'left' | 'right';
+export type BannerPublicationStatus = 'draft' | 'published';
+
+export interface HomepageBannerSnapshot {
+  title: string;
+  subtitle: string;
+  description: string;
+  desktopImageUrl: string;
+  mobileImageUrl: string;
+  buttonText: string;
+  buttonUrl: string;
+  textAlignment: BannerTextAlignment;
+  imagePosition: BannerImagePosition;
+  overlayOpacity: number;
+  savedAt: string;
+}
+
+export interface HomepageBannerItem {
+  id: string;
+  title: string;
+  subtitle: string;
+  description: string;
+  desktopImageUrl: string;
+  mobileImageUrl: string;
+  buttonText: string;
+  buttonUrl: string;
+  textAlignment: BannerTextAlignment;
+  imagePosition: BannerImagePosition;
+  overlayOpacity: number;
+  displayOrder: number;
+  isActive: boolean;
+  publicationStatus: BannerPublicationStatus;
+  previousPublishedVersion: HomepageBannerSnapshot | null;
+  createdAt?: Timestamp | null;
+  updatedAt?: Timestamp | null;
+}
+
+

@@ -99,9 +99,9 @@ export function ContactPage() {
 
   return (
     <div className="bg-white">
-      <section className="border-b border-slate-200 bg-slate-50/70">
+      <section className="border-b border-slate-200 rikzen-soft-header">
         <div className="max-w-6xl mx-auto px-5 sm:px-8 py-14 lg:py-20">
-          <p className="text-sm font-medium text-blue-600">Contact</p>
+          <p className="text-sm font-semibold text-[#E63946]">Contact</p>
           <h1 className="mt-2.5 text-3xl sm:text-5xl font-bold tracking-tight text-slate-900 leading-[1.1] max-w-3xl">
             Get in Touch With RIKZEN
           </h1>
@@ -169,7 +169,7 @@ export function ContactPage() {
             </div>
 
             {/* Official Social Links */}
-            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-6 sm:p-7">
+            <div className="rounded-xl border border-pink-200/70 rikzen-soft-band p-6 sm:p-7">
               <h2 className="text-base font-semibold text-slate-900">Official Channels</h2>
               <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {configuredSocials.map((link) => (
@@ -178,7 +178,7 @@ export function ContactPage() {
                     href={link.url}
                     target={link.platform === 'email' ? undefined : '_blank'}
                     rel={link.platform === 'email' ? undefined : 'noopener noreferrer'}
-                    className="flex items-center justify-between gap-3 px-4 py-3 rounded-lg border border-slate-200 bg-white hover:border-blue-600/50 text-sm text-slate-800 transition-colors"
+                    className="flex items-center justify-between gap-3 px-4 py-3 rounded-lg border border-slate-200 bg-white hover:border-[#F472B6] text-sm text-slate-800 transition-colors"
                   >
                     <div className="flex items-center gap-3 min-w-0">
                       <SocialPlatformIcon platform={link.platform} className="w-5 h-5 shrink-0" />
@@ -370,7 +370,7 @@ export function ContactPage() {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="w-full py-3 px-5 rounded-lg text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-60 transition-colors cursor-pointer"
+                  className="w-full py-3 px-5 rounded-lg text-sm font-semibold text-white bg-[#E63946] hover:bg-[#D12C39] disabled:opacity-60 transition-colors cursor-pointer"
                 >
                   {submitting ? 'Sending Enquiry...' : 'Send Enquiry'}
                 </button>

@@ -33,9 +33,9 @@ export function ServicesPage() {
   return (
     <div className="bg-white">
       {/* Page Header */}
-      <section className="border-b border-slate-200 bg-slate-50/70">
+      <section className="border-b border-slate-200 rikzen-soft-header">
         <div className="max-w-6xl mx-auto px-5 sm:px-8 py-14 lg:py-20">
-          <p className="text-sm font-medium text-blue-600">Services</p>
+          <p className="text-sm font-semibold text-[#E63946]">Services</p>
           <h1 className="mt-2.5 text-3xl sm:text-5xl font-bold tracking-tight text-slate-900 leading-[1.1] max-w-3xl">
             Websites, Management Systems &amp; Custom Software
           </h1>
@@ -85,17 +85,17 @@ export function ServicesPage() {
             {filteredServices.map((service) => (
               <article
                 key={service.id}
-                className="rounded-xl border border-slate-200 bg-white p-6 hover:border-blue-600/50 transition-colors flex flex-col justify-between"
+                className="group rounded-xl border border-slate-200 bg-white p-6 hover:border-[#F472B6] hover:-translate-y-0.5 transition-all duration-150 flex flex-col justify-between"
               >
                 <div>
-                  <div className="w-10 h-10 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center">
+                  <div className="w-10 h-10 rounded-lg bg-[#EFF6FF] text-[#2563EB] group-hover:bg-[#FDF2F8] group-hover:text-[#E63946] flex items-center justify-center transition-colors">
                     <ServiceIcon slug={service.slug} className="w-5 h-5" />
                   </div>
                   <p className="mt-4 text-xs font-medium text-slate-500">{service.sector}</p>
                   <h2 className="mt-1.5 text-lg font-semibold text-slate-900">
                     <Link
                       to={`/services/${service.slug}`}
-                      className="hover:text-blue-600 transition-colors"
+                      className="hover:text-[#2563EB] transition-colors"
                     >
                       {service.title}
                     </Link>
@@ -108,14 +108,14 @@ export function ServicesPage() {
                 <div className="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between gap-3">
                   <Link
                     to={`/services/${service.slug}`}
-                    className="inline-flex items-center gap-1.5 text-sm font-medium text-blue-600 hover:text-blue-700 whitespace-nowrap"
+                    className="inline-flex items-center gap-1.5 text-sm font-medium text-[#2563EB] hover:text-[#1D4ED8] whitespace-nowrap"
                   >
                     <span>View Details</span>
                     <ArrowRight className="w-4 h-4" />
                   </Link>
                   <Link
                     to={`/request-quote?category=${encodeURIComponent(service.title)}`}
-                    className="text-sm font-medium text-slate-600 hover:text-slate-900 whitespace-nowrap"
+                    className="text-sm font-semibold text-[#E63946] hover:text-[#D12C39] whitespace-nowrap"
                   >
                     Get a Quote
                   </Link>

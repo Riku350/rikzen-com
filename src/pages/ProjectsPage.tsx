@@ -41,9 +41,9 @@ export function ProjectsPage() {
 
   return (
     <div className="bg-white">
-      <section className="border-b border-slate-200 bg-slate-50/70">
+      <section className="border-b border-slate-200 rikzen-soft-header">
         <div className="max-w-6xl mx-auto px-5 sm:px-8 py-14 lg:py-20">
-          <p className="text-sm font-medium text-blue-600">Projects</p>
+          <p className="text-sm font-semibold text-[#E63946]">Projects</p>
           <h1 className="mt-2.5 text-3xl sm:text-5xl font-bold tracking-tight text-slate-900 leading-[1.1] max-w-3xl">
             Our Work
           </h1>
@@ -115,7 +115,7 @@ export function ProjectsPage() {
               {paginated.map((project) => (
                 <article
                   key={project.id}
-                  className="rounded-xl overflow-hidden border border-slate-200 bg-white hover:border-blue-600/50 transition-colors flex flex-col"
+                  className="rounded-xl overflow-hidden border border-slate-200 bg-white hover:border-[#F472B6] transition-colors flex flex-col"
                 >
                   <Link
                     to={`/projects/${project.id}`}
@@ -230,7 +230,7 @@ export function ProjectsPage() {
                 <>
                   <Link
                     to="/request-quote"
-                    className="px-5 py-2.5 rounded-lg text-sm font-medium text-white bg-blue-600 hover:bg-blue-700"
+                    className="px-5 py-2.5 rounded-lg text-sm font-semibold text-white bg-[#E63946] hover:bg-[#D12C39] transition-colors"
                   >
                     Start Your Project
                   </Link>

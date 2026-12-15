@@ -65,6 +65,26 @@ export function isSafeSocialUrl(url: string): boolean {
   }
 }
 
+export function isSafeBannerButtonUrl(url: string): boolean {
+  if (!url) return true;
+  const trimmed = url.trim();
+  if (trimmed.length > LIMITS.URL_MAX) return false;
+  if (trimmed === '/' || /^\/[a-zA-Z0-9._-][a-zA-Z0-9._/?=&%-]*$/.test(trimmed)) {
+    return true;
+  }
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+  } catch {
+    return false;
+  }
+}
+
+export function isInternalRoute(url: string): boolean {
+  const trimmed = url.trim();
+  return trimmed === '/' || /^\/[a-zA-Z0-9._-][a-zA-Z0-9._/?=&%-]*$/.test(trimmed);
+}
+
 export function toSlug(input: string, maxLen = 100): string {
   const base = input
     .toLowerCase()

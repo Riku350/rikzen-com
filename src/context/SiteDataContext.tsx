@@ -9,6 +9,7 @@ import {
   fetchApprovedReviews,
   fetchGalleryItems,
   fetchPublicAiKnowledge,
+  fetchPublishedHomepageBanners,
   fetchPublicProjects,
   fetchPublicServices,
   fetchSocialLinks,
@@ -17,6 +18,7 @@ import {
 import type {
   AiKnowledgeItem,
   GalleryItem,
+  HomepageBannerItem,
   ProjectItem,
   ReviewItem,
   ServiceItem,
@@ -32,6 +34,7 @@ interface SiteDataContextValue {
   socialLinks: SocialLinkItem[];
   settings: WebsiteSettings;
   aiKnowledge: AiKnowledgeItem[];
+  homepageBanners: HomepageBannerItem[];
   loading: boolean;
   error: string | null;
   refreshSiteData: () => Promise<void>;
@@ -47,6 +50,7 @@ export function SiteDataProvider({ children }: { children: ReactNode }) {
   const [socialLinks, setSocialLinks] = useState<SocialLinkItem[]>(DEFAULT_SOCIAL_LINKS);
   const [settings, setSettings] = useState<WebsiteSettings>(DEFAULT_WEBSITE_SETTINGS);
   const [aiKnowledge, setAiKnowledge] = useState<AiKnowledgeItem[]>(DEFAULT_AI_KNOWLEDGE);
+  const [homepageBanners, setHomepageBanners] = useState<HomepageBannerItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -54,15 +58,17 @@ export function SiteDataProvider({ children }: { children: ReactNode }) {
     setLoading(true);
     setError(null);
     try {
-      const [svcRes, projRes, galRes, revRes, socRes, setRes, kbRes] = await Promise.allSettled([
-        fetchPublicServices(),
-        fetchPublicProjects(),
-        fetchGalleryItems(),
-        fetchApprovedReviews(),
-        fetchSocialLinks(),
-        fetchWebsiteSettings(),
-        fetchPublicAiKnowledge(),
-      ]);
+      const [svcRes, projRes, galRes, revRes, socRes, setRes, kbRes, bnrRes] =
+        await Promise.allSettled([
+          fetchPublicServices(),
+          fetchPublicProjects(),
+          fetchGalleryItems(),
+          fetchApprovedReviews(),
+          fetchSocialLinks(),
+          fetchWebsiteSettings(),
+          fetchPublicAiKnowledge(),
+          fetchPublishedHomepageBanners(),
+        ]);
 
       if (svcRes.status === 'fulfilled') {
         setServices(svcRes.value.filter((s) => s.active));
@@ -73,6 +79,7 @@ export function SiteDataProvider({ children }: { children: ReactNode }) {
       if (socRes.status === 'fulfilled') setSocialLinks(socRes.value);
       if (setRes.status === 'fulfilled') setSettings(setRes.value);
       if (kbRes.status === 'fulfilled') setAiKnowledge(kbRes.value);
+      if (bnrRes.status === 'fulfilled') setHomepageBanners(bnrRes.value);
     } catch (err) {
       console.error('Failed loading RIKZEN site data:', err);
       setError('Some live content could not be loaded. Please refresh to try again.');
@@ -114,6 +121,7 @@ export function SiteDataProvider({ children }: { children: ReactNode }) {
         socialLinks,
         settings,
         aiKnowledge,
+        homepageBanners,
         loading,
         error,
         refreshSiteData,

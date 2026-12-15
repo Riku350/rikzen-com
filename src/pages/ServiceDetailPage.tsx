@@ -35,21 +35,21 @@ export function ServiceDetailPage() {
 
   return (
     <div className="bg-white">
-      <section className="border-b border-slate-200 bg-slate-50/70">
+      <section className="border-b border-slate-200 rikzen-soft-header">
         <div className="max-w-5xl mx-auto px-5 sm:px-8 py-12 lg:py-16">
           <Link
             to="/services"
-            className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-blue-600 transition-colors"
+            className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-[#2563EB] transition-colors"
           >
             <ArrowLeft className="w-4 h-4" />
             <span>All Services</span>
           </Link>
 
           <div className="mt-6 flex items-center gap-3">
-            <div className="w-10 h-10 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center">
+            <div className="w-10 h-10 rounded-lg bg-[#EFF6FF] text-[#2563EB] flex items-center justify-center border border-[#F472B6]/30">
               <ServiceIcon slug={service.slug} className="w-5 h-5" />
             </div>
-            <p className="text-sm font-medium text-blue-600">{service.sector}</p>
+            <p className="text-sm font-semibold text-[#E63946]">{service.sector}</p>
           </div>
 
           <h1 className="mt-3 text-3xl sm:text-5xl font-bold tracking-tight text-slate-900 leading-[1.1]">
@@ -62,7 +62,7 @@ export function ServiceDetailPage() {
           <div className="mt-8 flex flex-wrap items-center gap-3.5">
             <Link
               to={`/request-quote?category=${encodeURIComponent(service.title)}`}
-              className="inline-flex items-center gap-2 px-6 py-3 rounded-lg text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 transition-colors whitespace-nowrap"
+              className="inline-flex items-center gap-2 px-6 py-3 rounded-lg text-sm font-semibold text-white bg-[#E63946] hover:bg-[#D12C39] transition-colors whitespace-nowrap"
             >
               <span>Request a Quote</span>
               <ArrowRight className="w-4 h-4" />

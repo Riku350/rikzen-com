@@ -23,6 +23,8 @@ import {
 import {
   generateEnquiryId,
   generateSafeDocId,
+  isSafeBannerButtonUrl,
+  isSafeHttpUrl,
   LIMITS,
   PATTERNS,
   sanitizeText,
@@ -31,11 +33,16 @@ import {
 import type {
   AdminRoleItem,
   AiKnowledgeItem,
+  BannerImagePosition,
+  BannerPublicationStatus,
+  BannerTextAlignment,
   EnquiryAttachmentItem,
   EnquiryItem,
   EnquiryStatus,
   EnquiryStatusRecord,
   GalleryItem,
+  HomepageBannerItem,
+  HomepageBannerSnapshot,
   NotificationItem,
   ProjectItem,
   ProjectMediaItem,
@@ -991,4 +998,293 @@ export async function deleteAiKnowledgeAdmin(entryId: string): Promise<void> {
     handleFirestoreError(error, OperationType.DELETE, path);
   }
 }
+
+// ============================================================================
+// HOMEPAGE BANNER MANAGER (/homepageBanners)
+// ============================================================================
+
+export interface HomepageBannerInput {
+  title: string;
+  subtitle: string;
+  description: string;
+  desktopImageUrl: string;
+  mobileImageUrl: string;
+  buttonText: string;
+  buttonUrl: string;
+  textAlignment: BannerTextAlignment;
+  imagePosition: BannerImagePosition;
+  overlayOpacity: number;
+  displayOrder: number;
+  isActive: boolean;
+  publicationStatus: BannerPublicationStatus;
+}
+
+function buildBannerSnapshot(banner: HomepageBannerItem): HomepageBannerSnapshot {
+  return {
+    title: sanitizeText(banner.title, 140),
+    subtitle: sanitizeText(banner.subtitle, 160),
+    description: sanitizeText(banner.description, 500),
+    desktopImageUrl: banner.desktopImageUrl.trim().slice(0, LIMITS.URL_MAX),
+    mobileImageUrl: banner.mobileImageUrl.trim().slice(0, LIMITS.URL_MAX),
+    buttonText: sanitizeText(banner.buttonText, 60),
+    buttonUrl: banner.buttonUrl.trim().slice(0, LIMITS.URL_MAX),
+    textAlignment: banner.textAlignment,
+    imagePosition: banner.imagePosition,
+    overlayOpacity: Math.max(0, Math.min(85, Math.round(banner.overlayOpacity))),
+    savedAt: new Date().toISOString(),
+  };
+}
+
+export function validateHomepageBanner(
+  banner: Pick<
+    HomepageBannerInput,
+    'title' | 'desktopImageUrl' | 'mobileImageUrl' | 'buttonText' | 'buttonUrl' | 'publicationStatus'
+  >,
+): string[] {
+  const errors: string[] = [];
+  const title = banner.title.trim();
+  const desktopUrl = banner.desktopImageUrl.trim();
+  const mobileUrl = banner.mobileImageUrl.trim();
+  const btnText = banner.buttonText.trim();
+  const btnUrl = banner.buttonUrl.trim();
+
+  if (title.length < 1) {
+    errors.push('Enter a banner heading before saving.');
+  }
+  if (desktopUrl && !isSafeHttpUrl(desktopUrl)) {
+    errors.push('Desktop banner image URL must be a valid HTTPS/HTTP or uploaded image URL.');
+  }
+  if (mobileUrl && !isSafeHttpUrl(mobileUrl)) {
+    errors.push('Mobile banner image URL must be a valid HTTPS/HTTP or uploaded image URL.');
+  }
+  if (btnUrl && !isSafeBannerButtonUrl(btnUrl)) {
+    errors.push('Button destination must be an internal page (e.g. /services) or a valid https:// URL.');
+  }
+
+  if (banner.publicationStatus === 'published') {
+    if (title.length < 2) {
+      errors.push('Published banners require a heading of at least 2 characters.');
+    }
+    if (!desktopUrl || !isSafeHttpUrl(desktopUrl)) {
+      errors.push('Upload a valid desktop banner image before publishing.');
+    }
+    if (btnText.length > 0 && btnUrl.length === 0) {
+      errors.push('Provide a button destination URL or internal page when button text is set.');
+    }
+  }
+
+  return errors;
+}
+
+export async function fetchPublishedHomepageBanners(): Promise<HomepageBannerItem[]> {
+  const path = 'homepageBanners';
+  try {
+    const q = query(
+      collection(db, path),
+      where('publicationStatus', '==', 'published'),
+      limit(30),
+    );
+    const snap = await getDocs(q);
+    return snap.docs
+      .map((d) => ({
+        id: d.id,
+        ...(d.data() as Omit<HomepageBannerItem, 'id'>),
+      }))
+      .filter(
+        (b) =>
+          b.isActive &&
+          b.publicationStatus === 'published' &&
+          b.desktopImageUrl.trim().length > 0 &&
+          isSafeHttpUrl(b.desktopImageUrl),
+      )
+      .sort((a, b) => {
+        if ((a.displayOrder ?? 1) !== (b.displayOrder ?? 1)) {
+          return (a.displayOrder ?? 1) - (b.displayOrder ?? 1);
+        }
+        return (a.createdAt?.toMillis?.() ?? 0) - (b.createdAt?.toMillis?.() ?? 0);
+      });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function fetchAllHomepageBannersAdmin(): Promise<HomepageBannerItem[]> {
+  const path = 'homepageBanners';
+  try {
+    const q = query(collection(db, path), limit(50));
+    const snap = await getDocs(q);
+    return snap.docs
+      .map((d) => ({
+        id: d.id,
+        ...(d.data() as Omit<HomepageBannerItem, 'id'>),
+      }))
+      .sort((a, b) => {
+        if ((a.displayOrder ?? 1) !== (b.displayOrder ?? 1)) {
+          return (a.displayOrder ?? 1) - (b.displayOrder ?? 1);
+        }
+        return (a.createdAt?.toMillis?.() ?? 0) - (b.createdAt?.toMillis?.() ?? 0);
+      });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function saveHomepageBannerAdmin(
+  input: HomepageBannerInput,
+  existingBanner?: HomepageBannerItem | null,
+): Promise<string> {
+  const validationErrors = validateHomepageBanner(input);
+  if (validationErrors.length > 0) {
+    throw new Error(validationErrors[0]);
+  }
+
+  const id = existingBanner?.id || generateSafeDocId('bnr');
+  const path = `homepageBanners/${id}`;
+
+  let previousPublishedVersion: HomepageBannerSnapshot | null =
+    existingBanner?.previousPublishedVersion ?? null;
+
+  if (existingBanner && existingBanner.publicationStatus === 'published') {
+    const canSnapshotExisting =
+      existingBanner.title.trim().length >= 2 &&
+      existingBanner.desktopImageUrl.trim().length > 0 &&
+      isSafeHttpUrl(existingBanner.desktopImageUrl);
+    if (canSnapshotExisting) {
+      previousPublishedVersion = buildBannerSnapshot(existingBanner);
+    }
+  }
+
+  const payload = {
+    title: sanitizeText(input.title, 140),
+    subtitle: sanitizeText(input.subtitle, 160),
+    description: sanitizeText(input.description, 500),
+    desktopImageUrl: input.desktopImageUrl.trim().slice(0, LIMITS.URL_MAX),
+    mobileImageUrl: input.mobileImageUrl.trim().slice(0, LIMITS.URL_MAX),
+    buttonText: sanitizeText(input.buttonText, 60),
+    buttonUrl: input.buttonUrl.trim().slice(0, LIMITS.URL_MAX),
+    textAlignment: input.textAlignment,
+    imagePosition: input.imagePosition,
+    overlayOpacity: Math.max(0, Math.min(85, Math.round(input.overlayOpacity))),
+    displayOrder: Number.isFinite(input.displayOrder)
+      ? Math.max(1, Math.min(100, Math.round(input.displayOrder)))
+      : 1,
+    isActive: Boolean(input.isActive),
+    publicationStatus: input.publicationStatus,
+    previousPublishedVersion,
+    updatedAt: serverTimestamp(),
+  };
+
+  try {
+    if (existingBanner?.id) {
+      await updateDoc(doc(db, 'homepageBanners', existingBanner.id), payload);
+    } else {
+      await setDoc(doc(db, 'homepageBanners', id), {
+        ...payload,
+        createdAt: serverTimestamp(),
+      });
+    }
+    return id;
+  } catch (error) {
+    handleFirestoreError(
+      error,
+      existingBanner?.id ? OperationType.UPDATE : OperationType.CREATE,
+      path,
+    );
+  }
+}
+
+export async function publishHomepageBannerAdmin(banner: HomepageBannerItem): Promise<void> {
+  const errors = validateHomepageBanner({
+    ...banner,
+    publicationStatus: 'published',
+  });
+  if (errors.length > 0) {
+    throw new Error(errors[0]);
+  }
+  const path = `homepageBanners/${banner.id}`;
+  try {
+    await updateDoc(doc(db, 'homepageBanners', banner.id), {
+      publicationStatus: 'published',
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function revertHomepageBannerAdmin(banner: HomepageBannerItem): Promise<void> {
+  const snap = banner.previousPublishedVersion;
+  if (!snap) {
+    throw new Error('No previous published version is available for this banner.');
+  }
+  const path = `homepageBanners/${banner.id}`;
+  const nextSnapshot =
+    banner.publicationStatus === 'published' &&
+    banner.title.trim().length >= 2 &&
+    banner.desktopImageUrl.trim().length > 0
+      ? buildBannerSnapshot(banner)
+      : null;
+
+  try {
+    await updateDoc(doc(db, 'homepageBanners', banner.id), {
+      title: sanitizeText(snap.title, 140),
+      subtitle: sanitizeText(snap.subtitle, 160),
+      description: sanitizeText(snap.description, 500),
+      desktopImageUrl: snap.desktopImageUrl.trim().slice(0, LIMITS.URL_MAX),
+      mobileImageUrl: snap.mobileImageUrl.trim().slice(0, LIMITS.URL_MAX),
+      buttonText: sanitizeText(snap.buttonText, 60),
+      buttonUrl: snap.buttonUrl.trim().slice(0, LIMITS.URL_MAX),
+      textAlignment: snap.textAlignment,
+      imagePosition: snap.imagePosition,
+      overlayOpacity: Math.max(0, Math.min(85, Math.round(snap.overlayOpacity))),
+      publicationStatus: 'published',
+      previousPublishedVersion: nextSnapshot,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function toggleHomepageBannerActiveAdmin(
+  bannerId: string,
+  isActive: boolean,
+): Promise<void> {
+  const path = `homepageBanners/${bannerId}`;
+  try {
+    await updateDoc(doc(db, 'homepageBanners', bannerId), {
+      isActive: Boolean(isActive),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function reorderHomepageBannersAdmin(orderedBannerIds: string[]): Promise<void> {
+  const path = 'homepageBanners';
+  try {
+    const batch = writeBatch(db);
+    const now = serverTimestamp();
+    orderedBannerIds.forEach((id, index) => {
+      batch.update(doc(db, 'homepageBanners', id), {
+        displayOrder: Math.max(1, Math.min(100, index + 1)),
+        updatedAt: now,
+      });
+    });
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function deleteHomepageBannerAdmin(bannerId: string): Promise<void> {
+  const path = `homepageBanners/${bannerId}`;
+  try {
+    await deleteDoc(doc(db, 'homepageBanners', bannerId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
 

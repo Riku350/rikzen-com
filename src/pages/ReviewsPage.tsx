@@ -80,9 +80,9 @@ export function ReviewsPage() {
 
   return (
     <div className="bg-white">
-      <section className="border-b border-slate-200 bg-slate-50/70">
+      <section className="border-b border-slate-200 rikzen-soft-header">
         <div className="max-w-6xl mx-auto px-5 sm:px-8 py-14 lg:py-20">
-          <p className="text-sm font-medium text-blue-600">Client Reviews</p>
+          <p className="text-sm font-semibold text-[#E63946]">Client Reviews</p>
           <h1 className="mt-2.5 text-3xl sm:text-5xl font-bold tracking-tight text-slate-900 leading-[1.1] max-w-3xl">
             Genuine Customer Feedback
           </h1>
@@ -126,7 +126,7 @@ export function ReviewsPage() {
               reviews.map((review) => (
                 <article
                   key={review.id}
-                  className="rounded-xl border border-slate-200 bg-white p-6 sm:p-7"
+                  className="rounded-xl border border-slate-200 bg-white p-6 sm:p-7 hover:border-[#F472B6] transition-colors"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div
@@ -177,7 +177,7 @@ export function ReviewsPage() {
           </div>
 
           {/* Right: Review Submission Form */}
-          <aside className="lg:col-span-5 lg:sticky lg:top-24 rounded-xl border border-slate-200 bg-slate-50/70 p-6 sm:p-8">
+          <aside className="lg:col-span-5 lg:sticky lg:top-24 rounded-xl border border-pink-200/70 rikzen-soft-band p-6 sm:p-8">
             <h2 className="text-xl font-bold text-slate-900">Write a Review</h2>
             <p className="mt-1.5 text-sm text-slate-600">
               Your email is kept private for verification only and is never shown publicly.
@@ -304,7 +304,7 @@ export function ReviewsPage() {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="w-full py-3 px-5 rounded-lg text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-60 transition-colors cursor-pointer"
+                  className="w-full py-3 px-5 rounded-lg text-sm font-semibold text-white bg-[#E63946] hover:bg-[#D12C39] disabled:opacity-60 transition-colors cursor-pointer"
                 >
                   {submitting ? 'Submitting Review...' : 'Submit Review'}
                 </button>

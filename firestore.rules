@@ -113,6 +113,18 @@ service cloud.firestore {
         );
     }
 
+    function validBannerButtonUrl(val) {
+      return val is string &&
+        val.size() <= 1000 &&
+        (
+          val == '' ||
+          val.matches('^https://.*') ||
+          val.matches('^http://.*') ||
+          val.matches('^/$') ||
+          val.matches('^/[a-zA-Z0-9._-][a-zA-Z0-9._/?=&%-]*$')
+        );
+    }
+
     function validEnquiryId(val) {
       return val is string &&
         val.matches('^RKZ-[0-9]{6}-[A-Z0-9]{4,8}$');
@@ -409,6 +421,66 @@ service cloud.firestore {
         validString(d.answer, 10, 1500) &&
         d.active is bool &&
         d.displayOrder is int && d.displayOrder >= 1 && d.displayOrder <= 200 &&
+        d.createdAt is timestamp &&
+        d.updatedAt is timestamp;
+    }
+
+    function isValidBannerSnapshot(snap) {
+      let fields = [
+        'title', 'subtitle', 'description', 'desktopImageUrl', 'mobileImageUrl',
+        'buttonText', 'buttonUrl', 'textAlignment', 'imagePosition',
+        'overlayOpacity', 'savedAt'
+      ];
+      return snap == null || (
+        snap is map &&
+        snap.keys().hasAll(fields) &&
+        snap.keys().hasOnly(fields) &&
+        validString(snap.title, 2, 140) &&
+        validOptionalString(snap.subtitle, 160) &&
+        validOptionalString(snap.description, 500) &&
+        validRequiredUrl(snap.desktopImageUrl) &&
+        validSafeUrl(snap.mobileImageUrl) &&
+        validOptionalString(snap.buttonText, 60) &&
+        validBannerButtonUrl(snap.buttonUrl) &&
+        snap.textAlignment in ['left', 'center', 'right'] &&
+        snap.imagePosition in ['center', 'top', 'bottom', 'left', 'right'] &&
+        snap.overlayOpacity is int && snap.overlayOpacity >= 0 && snap.overlayOpacity <= 85 &&
+        validOptionalString(snap.savedAt, 64)
+      );
+    }
+
+    function isValidHomepageBanner() {
+      let d = request.resource.data;
+      let fields = [
+        'title', 'subtitle', 'description', 'desktopImageUrl', 'mobileImageUrl',
+        'buttonText', 'buttonUrl', 'textAlignment', 'imagePosition',
+        'overlayOpacity', 'displayOrder', 'isActive', 'publicationStatus',
+        'previousPublishedVersion', 'createdAt', 'updatedAt'
+      ];
+      return d.keys().hasAll(fields) &&
+        d.keys().hasOnly(fields) &&
+        validString(d.title, 1, 140) &&
+        validOptionalString(d.subtitle, 160) &&
+        validOptionalString(d.description, 500) &&
+        validSafeUrl(d.desktopImageUrl) &&
+        validSafeUrl(d.mobileImageUrl) &&
+        validOptionalString(d.buttonText, 60) &&
+        validBannerButtonUrl(d.buttonUrl) &&
+        d.textAlignment in ['left', 'center', 'right'] &&
+        d.imagePosition in ['center', 'top', 'bottom', 'left', 'right'] &&
+        d.overlayOpacity is int && d.overlayOpacity >= 0 && d.overlayOpacity <= 85 &&
+        d.displayOrder is int && d.displayOrder >= 1 && d.displayOrder <= 100 &&
+        d.isActive is bool &&
+        d.publicationStatus in ['draft', 'published'] &&
+        (
+          d.publicationStatus == 'draft' ||
+          (
+            d.title.size() >= 2 &&
+            validRequiredUrl(d.desktopImageUrl) &&
+            (d.buttonText == '' || d.buttonUrl != '')
+          )
+        ) &&
+        isValidBannerSnapshot(d.previousPublishedVersion) &&
         d.createdAt is timestamp &&
         d.updatedAt is timestamp;
     }
@@ -725,6 +797,31 @@ service cloud.firestore {
         ]) &&
         request.resource.data.updatedAt == request.time;
       allow delete: if isValidId(entryId) && isAdmin();
+    }
+
+    // 14. Homepage Banners (publicly readable ONLY when published; admin-only draft/publish/delete)
+    match /homepageBanners/{bannerId} {
+      allow get: if isValidId(bannerId) && (
+        resource.data.publicationStatus == 'published' || isAdmin()
+      );
+      allow list: if resource.data.publicationStatus == 'published' || isAdmin();
+      allow create: if isValidId(bannerId) &&
+        isAdmin() &&
+        isValidHomepageBanner() &&
+        request.resource.data.createdAt == request.time &&
+        request.resource.data.updatedAt == request.time;
+      allow update: if isValidId(bannerId) &&
+        isAdmin() &&
+        isValidHomepageBanner() &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'title', 'subtitle', 'description', 'desktopImageUrl', 'mobileImageUrl',
+          'buttonText', 'buttonUrl', 'textAlignment', 'imagePosition',
+          'overlayOpacity', 'displayOrder', 'isActive', 'publicationStatus',
+          'previousPublishedVersion', 'updatedAt'
+        ]) &&
+        request.resource.data.createdAt == resource.data.createdAt &&
+        request.resource.data.updatedAt == request.time;
+      allow delete: if isValidId(bannerId) && isAdmin();
     }
   }
 }

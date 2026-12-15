@@ -37,9 +37,9 @@ export function GalleryPage() {
 
   return (
     <div className="bg-white">
-      <section className="border-b border-slate-200 bg-slate-50/70">
+      <section className="border-b border-slate-200 rikzen-soft-header">
         <div className="max-w-6xl mx-auto px-5 sm:px-8 py-14 lg:py-20">
-          <p className="text-sm font-medium text-blue-600">Gallery</p>
+          <p className="text-sm font-semibold text-[#E63946]">Gallery</p>
           <h1 className="mt-2.5 text-3xl sm:text-5xl font-bold tracking-tight text-slate-900 leading-[1.1] max-w-3xl">
             Photos &amp; Demo Videos
           </h1>
@@ -120,7 +120,7 @@ export function GalleryPage() {
                   key={item.id}
                   type="button"
                   onClick={() => setActiveMedia(item)}
-                  className="group text-left rounded-xl overflow-hidden border border-slate-200 bg-white hover:border-blue-600/50 transition-colors cursor-pointer flex flex-col"
+                  className="group text-left rounded-xl overflow-hidden border border-slate-200 bg-white hover:border-[#F472B6] transition-colors cursor-pointer flex flex-col"
                 >
                   <div className="relative aspect-[16/10] w-full overflow-hidden bg-slate-100 border-b border-slate-100">
                     {item.mediaType === 'video' ? (
@@ -138,8 +138,8 @@ export function GalleryPage() {
                           </div>
                         )}
                         <div className="absolute inset-0 bg-slate-950/30 flex items-center justify-center">
-                          <span className="w-11 h-11 rounded-full bg-white text-slate-900 flex items-center justify-center">
-                            <Play className="w-4 h-4 fill-slate-900 ml-0.5" />
+                          <span className="w-11 h-11 rounded-full bg-[#E63946] text-white flex items-center justify-center shadow-md">
+                            <Play className="w-4 h-4 fill-white ml-0.5" />
                           </span>
                         </div>
                       </>
