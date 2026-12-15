@@ -23,7 +23,6 @@ import {
 import {
   generateEnquiryId,
   generateSafeDocId,
-  isSafeBannerButtonUrl,
   isSafeHttpUrl,
   LIMITS,
   PATTERNS,
@@ -34,6 +33,7 @@ import type {
   AdminRoleItem,
   AiKnowledgeItem,
   BannerImagePosition,
+  BannerObjectFit,
   BannerPublicationStatus,
   BannerTextAlignment,
   EnquiryAttachmentItem,
@@ -1004,33 +1004,61 @@ export async function deleteAiKnowledgeAdmin(entryId: string): Promise<void> {
 // ============================================================================
 
 export interface HomepageBannerInput {
-  title: string;
-  subtitle: string;
-  description: string;
+  title?: string;
+  subtitle?: string;
+  description?: string;
   desktopImageUrl: string;
   mobileImageUrl: string;
-  buttonText: string;
-  buttonUrl: string;
-  textAlignment: BannerTextAlignment;
-  imagePosition: BannerImagePosition;
-  overlayOpacity: number;
+  desktopWidth?: number;
+  desktopHeight?: number;
+  desktopFileSize?: number;
+  desktopFormat?: string;
+  mobileWidth?: number;
+  mobileHeight?: number;
+  mobileFileSize?: number;
+  mobileFormat?: string;
+  objectFit?: BannerObjectFit;
+  buttonText?: string;
+  buttonUrl?: string;
+  textAlignment?: BannerTextAlignment;
+  imagePosition?: BannerImagePosition;
+  overlayOpacity?: number;
   displayOrder: number;
   isActive: boolean;
   publicationStatus: BannerPublicationStatus;
 }
 
+function clampDim(val?: number): number {
+  if (!Number.isFinite(val)) return 0;
+  return Math.max(0, Math.min(10000, Math.round(val!)));
+}
+
+function clampFileSize(val?: number): number {
+  if (!Number.isFinite(val)) return 0;
+  return Math.max(0, Math.min(20971520, Math.round(val!)));
+}
+
 function buildBannerSnapshot(banner: HomepageBannerItem): HomepageBannerSnapshot {
   return {
-    title: sanitizeText(banner.title, 140),
-    subtitle: sanitizeText(banner.subtitle, 160),
-    description: sanitizeText(banner.description, 500),
+    title: sanitizeText(banner.title || '', 140),
+    subtitle: '',
+    description: '',
     desktopImageUrl: banner.desktopImageUrl.trim().slice(0, LIMITS.URL_MAX),
-    mobileImageUrl: banner.mobileImageUrl.trim().slice(0, LIMITS.URL_MAX),
-    buttonText: sanitizeText(banner.buttonText, 60),
-    buttonUrl: banner.buttonUrl.trim().slice(0, LIMITS.URL_MAX),
-    textAlignment: banner.textAlignment,
-    imagePosition: banner.imagePosition,
-    overlayOpacity: Math.max(0, Math.min(85, Math.round(banner.overlayOpacity))),
+    mobileImageUrl: (banner.mobileImageUrl || '').trim().slice(0, LIMITS.URL_MAX),
+    desktopWidth: clampDim(banner.desktopWidth),
+    desktopHeight: clampDim(banner.desktopHeight),
+    desktopFileSize: clampFileSize(banner.desktopFileSize),
+    desktopFormat: sanitizeText(banner.desktopFormat || '', 24),
+    mobileWidth: clampDim(banner.mobileWidth),
+    mobileHeight: clampDim(banner.mobileHeight),
+    mobileFileSize: clampFileSize(banner.mobileFileSize),
+    mobileFormat: sanitizeText(banner.mobileFormat || '', 24),
+    objectFit: banner.objectFit === 'cover' ? 'cover' : 'contain',
+    buttonText: '',
+    buttonUrl: '',
+    textAlignment: 'left',
+    imagePosition: banner.imagePosition || 'center',
+    overlayOpacity: 0,
     savedAt: new Date().toISOString(),
   };
 }
@@ -1038,39 +1066,26 @@ function buildBannerSnapshot(banner: HomepageBannerItem): HomepageBannerSnapshot
 export function validateHomepageBanner(
   banner: Pick<
     HomepageBannerInput,
-    'title' | 'desktopImageUrl' | 'mobileImageUrl' | 'buttonText' | 'buttonUrl' | 'publicationStatus'
+    'desktopImageUrl' | 'mobileImageUrl' | 'publicationStatus'
   >,
 ): string[] {
   const errors: string[] = [];
-  const title = banner.title.trim();
   const desktopUrl = banner.desktopImageUrl.trim();
   const mobileUrl = banner.mobileImageUrl.trim();
-  const btnText = banner.buttonText.trim();
-  const btnUrl = banner.buttonUrl.trim();
 
-  if (title.length < 1) {
-    errors.push('Enter a banner heading before saving.');
-  }
   if (desktopUrl && !isSafeHttpUrl(desktopUrl)) {
     errors.push('Desktop banner image URL must be a valid HTTPS/HTTP or uploaded image URL.');
   }
   if (mobileUrl && !isSafeHttpUrl(mobileUrl)) {
     errors.push('Mobile banner image URL must be a valid HTTPS/HTTP or uploaded image URL.');
   }
-  if (btnUrl && !isSafeBannerButtonUrl(btnUrl)) {
-    errors.push('Button destination must be an internal page (e.g. /services) or a valid https:// URL.');
-  }
 
   if (banner.publicationStatus === 'published') {
-    if (title.length < 2) {
-      errors.push('Published banners require a heading of at least 2 characters.');
-    }
     if (!desktopUrl || !isSafeHttpUrl(desktopUrl)) {
       errors.push('Upload a valid desktop banner image before publishing.');
     }
-    if (btnText.length > 0 && btnUrl.length === 0) {
-      errors.push('Provide a button destination URL or internal page when button text is set.');
-    }
+  } else if (!desktopUrl && !mobileUrl) {
+    errors.push('Upload a banner image before saving.');
   }
 
   return errors;
@@ -1146,7 +1161,6 @@ export async function saveHomepageBannerAdmin(
 
   if (existingBanner && existingBanner.publicationStatus === 'published') {
     const canSnapshotExisting =
-      existingBanner.title.trim().length >= 2 &&
       existingBanner.desktopImageUrl.trim().length > 0 &&
       isSafeHttpUrl(existingBanner.desktopImageUrl);
     if (canSnapshotExisting) {
@@ -1155,16 +1169,25 @@ export async function saveHomepageBannerAdmin(
   }
 
   const payload = {
-    title: sanitizeText(input.title, 140),
-    subtitle: sanitizeText(input.subtitle, 160),
-    description: sanitizeText(input.description, 500),
+    title: sanitizeText(input.title || '', 140),
+    subtitle: '',
+    description: '',
     desktopImageUrl: input.desktopImageUrl.trim().slice(0, LIMITS.URL_MAX),
     mobileImageUrl: input.mobileImageUrl.trim().slice(0, LIMITS.URL_MAX),
-    buttonText: sanitizeText(input.buttonText, 60),
-    buttonUrl: input.buttonUrl.trim().slice(0, LIMITS.URL_MAX),
-    textAlignment: input.textAlignment,
-    imagePosition: input.imagePosition,
-    overlayOpacity: Math.max(0, Math.min(85, Math.round(input.overlayOpacity))),
+    desktopWidth: clampDim(input.desktopWidth),
+    desktopHeight: clampDim(input.desktopHeight),
+    desktopFileSize: clampFileSize(input.desktopFileSize),
+    desktopFormat: sanitizeText(input.desktopFormat || '', 24),
+    mobileWidth: clampDim(input.mobileWidth),
+    mobileHeight: clampDim(input.mobileHeight),
+    mobileFileSize: clampFileSize(input.mobileFileSize),
+    mobileFormat: sanitizeText(input.mobileFormat || '', 24),
+    objectFit: input.objectFit === 'cover' ? 'cover' : 'contain',
+    buttonText: '',
+    buttonUrl: '',
+    textAlignment: 'left' as BannerTextAlignment,
+    imagePosition: input.imagePosition || 'center',
+    overlayOpacity: 0,
     displayOrder: Number.isFinite(input.displayOrder)
       ? Math.max(1, Math.min(100, Math.round(input.displayOrder)))
       : 1,
@@ -1219,24 +1242,31 @@ export async function revertHomepageBannerAdmin(banner: HomepageBannerItem): Pro
   }
   const path = `homepageBanners/${banner.id}`;
   const nextSnapshot =
-    banner.publicationStatus === 'published' &&
-    banner.title.trim().length >= 2 &&
-    banner.desktopImageUrl.trim().length > 0
+    banner.publicationStatus === 'published' && banner.desktopImageUrl.trim().length > 0
       ? buildBannerSnapshot(banner)
       : null;
 
   try {
     await updateDoc(doc(db, 'homepageBanners', banner.id), {
-      title: sanitizeText(snap.title, 140),
-      subtitle: sanitizeText(snap.subtitle, 160),
-      description: sanitizeText(snap.description, 500),
+      title: sanitizeText(snap.title || '', 140),
+      subtitle: '',
+      description: '',
       desktopImageUrl: snap.desktopImageUrl.trim().slice(0, LIMITS.URL_MAX),
-      mobileImageUrl: snap.mobileImageUrl.trim().slice(0, LIMITS.URL_MAX),
-      buttonText: sanitizeText(snap.buttonText, 60),
-      buttonUrl: snap.buttonUrl.trim().slice(0, LIMITS.URL_MAX),
-      textAlignment: snap.textAlignment,
-      imagePosition: snap.imagePosition,
-      overlayOpacity: Math.max(0, Math.min(85, Math.round(snap.overlayOpacity))),
+      mobileImageUrl: (snap.mobileImageUrl || '').trim().slice(0, LIMITS.URL_MAX),
+      desktopWidth: clampDim(snap.desktopWidth),
+      desktopHeight: clampDim(snap.desktopHeight),
+      desktopFileSize: clampFileSize(snap.desktopFileSize),
+      desktopFormat: sanitizeText(snap.desktopFormat || '', 24),
+      mobileWidth: clampDim(snap.mobileWidth),
+      mobileHeight: clampDim(snap.mobileHeight),
+      mobileFileSize: clampFileSize(snap.mobileFileSize),
+      mobileFormat: sanitizeText(snap.mobileFormat || '', 24),
+      objectFit: snap.objectFit === 'cover' ? 'cover' : 'contain',
+      buttonText: '',
+      buttonUrl: '',
+      textAlignment: 'left',
+      imagePosition: snap.imagePosition || 'center',
+      overlayOpacity: 0,
       publicationStatus: 'published',
       previousPublishedVersion: nextSnapshot,
       updatedAt: serverTimestamp(),

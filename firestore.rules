@@ -426,59 +426,84 @@ service cloud.firestore {
     }
 
     function isValidBannerSnapshot(snap) {
-      let fields = [
+      let requiredFields = [
+        'desktopImageUrl', 'mobileImageUrl', 'savedAt'
+      ];
+      let allowedFields = [
         'title', 'subtitle', 'description', 'desktopImageUrl', 'mobileImageUrl',
-        'buttonText', 'buttonUrl', 'textAlignment', 'imagePosition',
+        'desktopWidth', 'desktopHeight', 'desktopFileSize', 'desktopFormat',
+        'mobileWidth', 'mobileHeight', 'mobileFileSize', 'mobileFormat',
+        'objectFit', 'buttonText', 'buttonUrl', 'textAlignment', 'imagePosition',
         'overlayOpacity', 'savedAt'
       ];
       return snap == null || (
         snap is map &&
-        snap.keys().hasAll(fields) &&
-        snap.keys().hasOnly(fields) &&
-        validString(snap.title, 2, 140) &&
-        validOptionalString(snap.subtitle, 160) &&
-        validOptionalString(snap.description, 500) &&
+        snap.keys().hasAll(requiredFields) &&
+        snap.keys().hasOnly(allowedFields) &&
+        (!('title' in snap) || validOptionalString(snap.title, 140)) &&
+        (!('subtitle' in snap) || validOptionalString(snap.subtitle, 160)) &&
+        (!('description' in snap) || validOptionalString(snap.description, 500)) &&
         validRequiredUrl(snap.desktopImageUrl) &&
         validSafeUrl(snap.mobileImageUrl) &&
-        validOptionalString(snap.buttonText, 60) &&
-        validBannerButtonUrl(snap.buttonUrl) &&
-        snap.textAlignment in ['left', 'center', 'right'] &&
-        snap.imagePosition in ['center', 'top', 'bottom', 'left', 'right'] &&
-        snap.overlayOpacity is int && snap.overlayOpacity >= 0 && snap.overlayOpacity <= 85 &&
+        (!('desktopWidth' in snap) || (snap.desktopWidth is int && snap.desktopWidth >= 0 && snap.desktopWidth <= 10000)) &&
+        (!('desktopHeight' in snap) || (snap.desktopHeight is int && snap.desktopHeight >= 0 && snap.desktopHeight <= 10000)) &&
+        (!('desktopFileSize' in snap) || (snap.desktopFileSize is int && snap.desktopFileSize >= 0 && snap.desktopFileSize <= 20971520)) &&
+        (!('desktopFormat' in snap) || validOptionalString(snap.desktopFormat, 24)) &&
+        (!('mobileWidth' in snap) || (snap.mobileWidth is int && snap.mobileWidth >= 0 && snap.mobileWidth <= 10000)) &&
+        (!('mobileHeight' in snap) || (snap.mobileHeight is int && snap.mobileHeight >= 0 && snap.mobileHeight <= 10000)) &&
+        (!('mobileFileSize' in snap) || (snap.mobileFileSize is int && snap.mobileFileSize >= 0 && snap.mobileFileSize <= 20971520)) &&
+        (!('mobileFormat' in snap) || validOptionalString(snap.mobileFormat, 24)) &&
+        (!('objectFit' in snap) || snap.objectFit in ['contain', 'cover']) &&
+        (!('buttonText' in snap) || validOptionalString(snap.buttonText, 60)) &&
+        (!('buttonUrl' in snap) || validBannerButtonUrl(snap.buttonUrl)) &&
+        (!('textAlignment' in snap) || snap.textAlignment in ['left', 'center', 'right']) &&
+        (!('imagePosition' in snap) || snap.imagePosition in ['center', 'top', 'bottom', 'left', 'right']) &&
+        (!('overlayOpacity' in snap) || (snap.overlayOpacity is int && snap.overlayOpacity >= 0 && snap.overlayOpacity <= 85)) &&
         validOptionalString(snap.savedAt, 64)
       );
     }
 
     function isValidHomepageBanner() {
       let d = request.resource.data;
-      let fields = [
+      let requiredFields = [
+        'desktopImageUrl', 'mobileImageUrl', 'displayOrder', 'isActive',
+        'publicationStatus', 'previousPublishedVersion', 'createdAt', 'updatedAt'
+      ];
+      let allowedFields = [
         'title', 'subtitle', 'description', 'desktopImageUrl', 'mobileImageUrl',
-        'buttonText', 'buttonUrl', 'textAlignment', 'imagePosition',
+        'desktopWidth', 'desktopHeight', 'desktopFileSize', 'desktopFormat',
+        'mobileWidth', 'mobileHeight', 'mobileFileSize', 'mobileFormat',
+        'objectFit', 'buttonText', 'buttonUrl', 'textAlignment', 'imagePosition',
         'overlayOpacity', 'displayOrder', 'isActive', 'publicationStatus',
         'previousPublishedVersion', 'createdAt', 'updatedAt'
       ];
-      return d.keys().hasAll(fields) &&
-        d.keys().hasOnly(fields) &&
-        validString(d.title, 1, 140) &&
-        validOptionalString(d.subtitle, 160) &&
-        validOptionalString(d.description, 500) &&
+      return d.keys().hasAll(requiredFields) &&
+        d.keys().hasOnly(allowedFields) &&
+        (!('title' in d) || validOptionalString(d.title, 140)) &&
+        (!('subtitle' in d) || validOptionalString(d.subtitle, 160)) &&
+        (!('description' in d) || validOptionalString(d.description, 500)) &&
         validSafeUrl(d.desktopImageUrl) &&
         validSafeUrl(d.mobileImageUrl) &&
-        validOptionalString(d.buttonText, 60) &&
-        validBannerButtonUrl(d.buttonUrl) &&
-        d.textAlignment in ['left', 'center', 'right'] &&
-        d.imagePosition in ['center', 'top', 'bottom', 'left', 'right'] &&
-        d.overlayOpacity is int && d.overlayOpacity >= 0 && d.overlayOpacity <= 85 &&
+        (!('desktopWidth' in d) || (d.desktopWidth is int && d.desktopWidth >= 0 && d.desktopWidth <= 10000)) &&
+        (!('desktopHeight' in d) || (d.desktopHeight is int && d.desktopHeight >= 0 && d.desktopHeight <= 10000)) &&
+        (!('desktopFileSize' in d) || (d.desktopFileSize is int && d.desktopFileSize >= 0 && d.desktopFileSize <= 20971520)) &&
+        (!('desktopFormat' in d) || validOptionalString(d.desktopFormat, 24)) &&
+        (!('mobileWidth' in d) || (d.mobileWidth is int && d.mobileWidth >= 0 && d.mobileWidth <= 10000)) &&
+        (!('mobileHeight' in d) || (d.mobileHeight is int && d.mobileHeight >= 0 && d.mobileHeight <= 10000)) &&
+        (!('mobileFileSize' in d) || (d.mobileFileSize is int && d.mobileFileSize >= 0 && d.mobileFileSize <= 20971520)) &&
+        (!('mobileFormat' in d) || validOptionalString(d.mobileFormat, 24)) &&
+        (!('objectFit' in d) || d.objectFit in ['contain', 'cover']) &&
+        (!('buttonText' in d) || validOptionalString(d.buttonText, 60)) &&
+        (!('buttonUrl' in d) || validBannerButtonUrl(d.buttonUrl)) &&
+        (!('textAlignment' in d) || d.textAlignment in ['left', 'center', 'right']) &&
+        (!('imagePosition' in d) || d.imagePosition in ['center', 'top', 'bottom', 'left', 'right']) &&
+        (!('overlayOpacity' in d) || (d.overlayOpacity is int && d.overlayOpacity >= 0 && d.overlayOpacity <= 85)) &&
         d.displayOrder is int && d.displayOrder >= 1 && d.displayOrder <= 100 &&
         d.isActive is bool &&
         d.publicationStatus in ['draft', 'published'] &&
         (
           d.publicationStatus == 'draft' ||
-          (
-            d.title.size() >= 2 &&
-            validRequiredUrl(d.desktopImageUrl) &&
-            (d.buttonText == '' || d.buttonUrl != '')
-          )
+          validRequiredUrl(d.desktopImageUrl)
         ) &&
         isValidBannerSnapshot(d.previousPublishedVersion) &&
         d.createdAt is timestamp &&
@@ -815,7 +840,9 @@ service cloud.firestore {
         isValidHomepageBanner() &&
         request.resource.data.diff(resource.data).affectedKeys().hasOnly([
           'title', 'subtitle', 'description', 'desktopImageUrl', 'mobileImageUrl',
-          'buttonText', 'buttonUrl', 'textAlignment', 'imagePosition',
+          'desktopWidth', 'desktopHeight', 'desktopFileSize', 'desktopFormat',
+          'mobileWidth', 'mobileHeight', 'mobileFileSize', 'mobileFormat',
+          'objectFit', 'buttonText', 'buttonUrl', 'textAlignment', 'imagePosition',
           'overlayOpacity', 'displayOrder', 'isActive', 'publicationStatus',
           'previousPublishedVersion', 'updatedAt'
         ]) &&

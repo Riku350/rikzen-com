@@ -1,35 +1,32 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { ArrowRight, ChevronLeft, ChevronRight, Pause, Play } from 'lucide-react';
-import { isInternalRoute, isSafeBannerButtonUrl, isSafeHttpUrl } from '../lib/validation';
+import { ChevronLeft, ChevronRight, Image as ImageIcon, Pause, Play } from 'lucide-react';
+import { isSafeHttpUrl } from '../lib/validation';
 import type {
   BannerImagePosition,
-  BannerTextAlignment,
+  BannerObjectFit,
   HomepageBannerItem,
 } from '../types/rikzen';
 
-export type BannerPreviewMode = 'responsive' | 'desktop' | 'mobile';
+export type BannerPreviewMode = 'responsive' | 'desktop' | 'tablet' | 'mobile';
 
-export interface BannerSlideData {
+export interface ImageOnlyBannerSlide {
   id: string;
-  title: string;
-  subtitle: string;
-  description: string;
+  title?: string;
   desktopImageUrl: string;
   mobileImageUrl: string;
-  buttonText: string;
-  buttonUrl: string;
-  textAlignment: BannerTextAlignment;
-  imagePosition: BannerImagePosition;
-  overlayOpacity: number;
+  desktopWidth?: number;
+  desktopHeight?: number;
+  mobileWidth?: number;
+  mobileHeight?: number;
+  objectFit?: BannerObjectFit;
+  imagePosition?: BannerImagePosition;
 }
 
 interface HomepageBannerCarouselProps {
-  banners: BannerSlideData[] | HomepageBannerItem[];
+  banners: ImageOnlyBannerSlide[] | HomepageBannerItem[];
   previewMode?: BannerPreviewMode;
   autoPlay?: boolean;
   autoPlayIntervalMs?: number;
-  disableLinks?: boolean;
 }
 
 const IMAGE_POSITION_CLASS: Record<BannerImagePosition, string> = {
@@ -38,18 +35,6 @@ const IMAGE_POSITION_CLASS: Record<BannerImagePosition, string> = {
   bottom: 'object-bottom',
   left: 'object-left',
   right: 'object-right',
-};
-
-const TEXT_ALIGN_WRAPPER: Record<BannerTextAlignment, string> = {
-  left: 'items-start text-left',
-  center: 'items-center text-center mx-auto',
-  right: 'items-end text-right ml-auto',
-};
-
-const TEXT_ALIGN_ACTIONS: Record<BannerTextAlignment, string> = {
-  left: 'justify-start',
-  center: 'justify-center',
-  right: 'justify-end',
 };
 
 function useReducedMotion(): boolean {
@@ -67,35 +52,45 @@ function useReducedMotion(): boolean {
   return reduced;
 }
 
-function useIsMobileViewport(enabled: boolean): boolean {
-  const [isMobile, setIsMobile] = useState(false);
+function useViewportKind(enabled: boolean): 'desktop' | 'tablet' | 'mobile' {
+  const [kind, setKind] = useState<'desktop' | 'tablet' | 'mobile'>('desktop');
 
   useEffect(() => {
-    if (!enabled || typeof window === 'undefined' || !window.matchMedia) return;
-    const mq = window.matchMedia('(max-width: 767px)');
-    setIsMobile(mq.matches);
-    const handler = (event: MediaQueryListEvent) => setIsMobile(event.matches);
-    mq.addEventListener('change', handler);
-    return () => mq.removeEventListener('change', handler);
+    if (!enabled || typeof window === 'undefined') return;
+    const evaluate = () => {
+      const w = window.innerWidth;
+      if (w < 768) {
+        setKind('mobile');
+      } else if (w < 1024) {
+        setKind('tablet');
+      } else {
+        setKind('desktop');
+      }
+    };
+    evaluate();
+    window.addEventListener('resize', evaluate);
+    return () => window.removeEventListener('resize', evaluate);
   }, [enabled]);
 
-  return isMobile;
+  return kind;
 }
 
 export function HomepageBannerCarousel({
   banners,
   previewMode = 'responsive',
   autoPlay = true,
-  autoPlayIntervalMs = 6000,
-  disableLinks = false,
+  autoPlayIntervalMs = 5500,
 }: HomepageBannerCarouselProps) {
   const [activeIndex, setActiveIndex] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
   const [userPaused, setUserPaused] = useState(false);
   const [failedUrls, setFailedUrls] = useState<Record<string, boolean>>({});
+  const [measuredDims, setMeasuredDims] = useState<
+    Record<string, { width: number; height: number }>
+  >({});
 
   const prefersReducedMotion = useReducedMotion();
-  const isMobileViewport = useIsMobileViewport(previewMode === 'responsive');
+  const viewportKind = useViewportKind(previewMode === 'responsive');
 
   const safeIndex = banners.length > 0 ? activeIndex % banners.length : 0;
 
@@ -123,8 +118,54 @@ export function HomepageBannerCarousel({
 
   if (banners.length === 0) return null;
 
-  const isMobileRender =
-    previewMode === 'mobile' || (previewMode === 'responsive' && isMobileViewport);
+  const activeDevice: 'desktop' | 'tablet' | 'mobile' =
+    previewMode === 'responsive' ? viewportKind : previewMode;
+  const isMobileRender = activeDevice === 'mobile';
+
+  const resolveSlideMedia = (banner: ImageOnlyBannerSlide) => {
+    const rawMobile = (banner.mobileImageUrl || '').trim();
+    const rawDesktop = (banner.desktopImageUrl || '').trim();
+    const useMobile =
+      isMobileRender && rawMobile.length > 0 && isSafeHttpUrl(rawMobile) && !failedUrls[rawMobile];
+
+    const url = useMobile
+      ? rawMobile
+      : rawDesktop.length > 0 && isSafeHttpUrl(rawDesktop) && !failedUrls[rawDesktop]
+        ? rawDesktop
+        : '';
+
+    const storedW = useMobile ? banner.mobileWidth : banner.desktopWidth;
+    const storedH = useMobile ? banner.mobileHeight : banner.desktopHeight;
+    const measured = url ? measuredDims[url] : undefined;
+
+    const width = measured?.width || (storedW && storedW > 0 ? storedW : 0);
+    const height = measured?.height || (storedH && storedH > 0 ? storedH : 0);
+
+    return { url, width, height };
+  };
+
+  const activeBanner = banners[safeIndex];
+  const activeMedia = resolveSlideMedia(activeBanner);
+
+  // Automatic responsive height derived from the active image's natural aspect ratio & device
+  const fallbackRatio = isMobileRender ? 4 / 3 : 16 / 7;
+  const effectiveRatio =
+    activeMedia.width > 0 && activeMedia.height > 0
+      ? activeMedia.width / activeMedia.height
+      : fallbackRatio;
+
+  const maxHeightClass =
+    previewMode === 'mobile'
+      ? 'max-h-[460px]'
+      : previewMode === 'tablet'
+        ? 'max-h-[420px]'
+        : previewMode === 'desktop'
+          ? 'max-h-[460px]'
+          : activeDevice === 'mobile'
+            ? 'max-h-[75vh]'
+            : activeDevice === 'tablet'
+              ? 'max-h-[68vh]'
+              : 'max-h-[82vh]';
 
   const goPrev = () => {
     setActiveIndex((prev) => (prev - 1 + banners.length) % banners.length);
@@ -138,234 +179,134 @@ export function HomepageBannerCarousel({
     setFailedUrls((prev) => (prev[url] ? prev : { ...prev, [url]: true }));
   };
 
-  const heightClass =
-    previewMode === 'mobile'
-      ? 'min-h-[420px]'
-      : previewMode === 'desktop'
-        ? 'min-h-[380px]'
-        : 'min-h-[440px] sm:min-h-[480px] lg:min-h-[540px]';
+  const recordDimensions = (url: string, width: number, height: number) => {
+    if (!url || width <= 0 || height <= 0) return;
+    setMeasuredDims((prev) => {
+      const existing = prev[url];
+      if (existing && existing.width === width && existing.height === height) return prev;
+      return { ...prev, [url]: { width, height } };
+    });
+  };
 
   return (
     <div
       role="region"
-      aria-roledescription="carousel"
-      aria-label="RIKZEN Featured Banners"
+      aria-roledescription={banners.length > 1 ? 'carousel' : undefined}
+      aria-label="RIKZEN Homepage Banner"
       onMouseEnter={() => setIsPaused(true)}
       onMouseLeave={() => setIsPaused(false)}
       onFocusCapture={() => setIsPaused(true)}
       onBlurCapture={() => setIsPaused(false)}
-      className={`relative w-full overflow-hidden bg-slate-900 select-none ${heightClass}`}
+      className="w-full bg-white select-none"
     >
-      {banners.map((banner, idx) => {
-        const isCurrent = idx === safeIndex;
-        const rawMobile = banner.mobileImageUrl?.trim() || '';
-        const rawDesktop = banner.desktopImageUrl?.trim() || '';
+      {/* Pure Image-Only Full-Width Frame — Zero Text, Zero Buttons, Zero Overlays */}
+      <div
+        className={`relative w-full overflow-hidden bg-slate-50 transition-[aspect-ratio] duration-300 ${maxHeightClass}`}
+        style={{ aspectRatio: `${effectiveRatio}` }}
+      >
+        {banners.map((banner, idx) => {
+          const isCurrent = idx === safeIndex;
+          const { url } = resolveSlideMedia(banner);
+          const fitClass = banner.objectFit === 'cover' ? 'object-cover' : 'object-contain';
+          const posClass = IMAGE_POSITION_CLASS[banner.imagePosition || 'center'] || 'object-center';
 
-        const preferredUrl =
-          isMobileRender && rawMobile && isSafeHttpUrl(rawMobile) && !failedUrls[rawMobile]
-            ? rawMobile
-            : rawDesktop && isSafeHttpUrl(rawDesktop) && !failedUrls[rawDesktop]
-              ? rawDesktop
-              : '';
-
-        const overlayFraction = Math.max(0, Math.min(85, banner.overlayOpacity ?? 45)) / 100;
-        const posClass = IMAGE_POSITION_CLASS[banner.imagePosition] || 'object-center';
-        const alignWrapper = TEXT_ALIGN_WRAPPER[banner.textAlignment] || TEXT_ALIGN_WRAPPER.left;
-        const alignActions = TEXT_ALIGN_ACTIONS[banner.textAlignment] || TEXT_ALIGN_ACTIONS.left;
-
-        const hasValidButton =
-          banner.buttonText.trim().length > 0 &&
-          banner.buttonUrl.trim().length > 0 &&
-          isSafeBannerButtonUrl(banner.buttonUrl.trim());
-
-        const buttonIsInternal = hasValidButton && isInternalRoute(banner.buttonUrl.trim());
-
-        return (
-          <div
-            key={banner.id || idx}
-            aria-hidden={!isCurrent}
-            className={`inset-0 transition-opacity duration-500 ease-out ${
-              isCurrent
-                ? 'relative opacity-100 z-10'
-                : 'absolute opacity-0 z-0 pointer-events-none'
-            } ${heightClass} flex items-center`}
-          >
-            {/* Background Media or Clean Brand Fallback */}
-            {preferredUrl ? (
-              <img
-                src={preferredUrl}
-                alt={banner.title || 'RIKZEN Banner'}
-                loading={idx === 0 ? 'eager' : 'lazy'}
-                decoding="async"
-                onError={() => markUrlFailed(preferredUrl)}
-                className={`absolute inset-0 w-full h-full object-cover ${posClass}`}
-              />
-            ) : (
-              <div
-                aria-hidden="true"
-                className="absolute inset-0 bg-gradient-to-br from-[#0F172A] via-[#1E3A8A] to-[#9D174D]"
-              />
-            )}
-
-            {/* Measured Contrast Overlay Scrim */}
+          return (
             <div
-              aria-hidden="true"
-              className="absolute inset-0"
-              style={{
-                background: `linear-gradient(115deg, rgba(15, 23, 42, ${Math.min(
-                  0.92,
-                  overlayFraction + 0.14,
-                )}) 0%, rgba(15, 23, 42, ${overlayFraction}) 55%, rgba(37, 99, 235, ${
-                  overlayFraction * 0.6
-                }) 100%)`,
-              }}
-            />
-
-            {/* Foreground Typography & CTA */}
-            <div
-              className={`relative z-10 w-full max-w-6xl mx-auto ${
-                previewMode === 'mobile'
-                  ? 'px-5 py-12'
-                  : 'px-5 sm:px-8 py-16 sm:py-20 lg:py-24'
+              key={banner.id || idx}
+              aria-hidden={!isCurrent}
+              className={`absolute inset-0 w-full h-full transition-opacity duration-500 ease-out flex items-center justify-center ${
+                isCurrent ? 'opacity-100 z-10' : 'opacity-0 z-0 pointer-events-none'
               }`}
             >
-              <div className={`max-w-2xl flex flex-col ${alignWrapper}`}>
-                {banner.subtitle.trim() && (
-                  <p className="inline-flex items-center gap-2 text-xs sm:text-sm font-semibold tracking-wide text-[#F472B6] uppercase">
-                    <span className="w-2 h-2 rounded-full bg-[#E63946] shrink-0" />
-                    <span>{banner.subtitle}</span>
-                  </p>
-                )}
-
-                <h1
-                  className={`mt-3 font-bold tracking-tight text-white leading-[1.1] ${
-                    previewMode === 'mobile'
-                      ? 'text-2xl'
-                      : 'text-3xl sm:text-5xl lg:text-[3.25rem]'
-                  }`}
+              {url ? (
+                <img
+                  src={url}
+                  alt={banner.title?.trim() || `RIKZEN banner ${idx + 1}`}
+                  loading={idx === 0 ? 'eager' : 'lazy'}
+                  decoding="async"
+                  onLoad={(e) =>
+                    recordDimensions(
+                      url,
+                      e.currentTarget.naturalWidth,
+                      e.currentTarget.naturalHeight,
+                    )
+                  }
+                  onError={() => markUrlFailed(url)}
+                  className={`w-full h-full block ${fitClass} ${posClass}`}
+                />
+              ) : (
+                <div
+                  aria-hidden="true"
+                  className="w-full h-full flex items-center justify-center bg-slate-100 text-slate-300"
                 >
-                  {banner.title || 'Banner Heading'}
-                </h1>
-
-                {banner.description.trim() && (
-                  <p
-                    className={`mt-4 text-slate-100/95 leading-relaxed max-w-xl ${
-                      previewMode === 'mobile' ? 'text-sm' : 'text-base sm:text-lg'
-                    }`}
-                  >
-                    {banner.description}
-                  </p>
-                )}
-
-                {hasValidButton && (
-                  <div className={`mt-7 flex flex-wrap items-center gap-3 w-full ${alignActions}`}>
-                    {disableLinks ? (
-                      <span className="inline-flex items-center gap-2 px-6 py-3 rounded-lg text-sm font-semibold text-white bg-[#E63946] shadow-sm">
-                        <span>{banner.buttonText}</span>
-                        <ArrowRight className="w-4 h-4" />
-                      </span>
-                    ) : buttonIsInternal ? (
-                      <Link
-                        to={banner.buttonUrl.trim()}
-                        className="inline-flex items-center gap-2 px-6 py-3 rounded-lg text-sm font-semibold text-white bg-[#E63946] hover:bg-[#D12C39] transition-colors shadow-sm"
-                      >
-                        <span>{banner.buttonText}</span>
-                        <ArrowRight className="w-4 h-4" />
-                      </Link>
-                    ) : (
-                      <a
-                        href={banner.buttonUrl.trim()}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-2 px-6 py-3 rounded-lg text-sm font-semibold text-white bg-[#E63946] hover:bg-[#D12C39] transition-colors shadow-sm"
-                      >
-                        <span>{banner.buttonText}</span>
-                        <ArrowRight className="w-4 h-4" />
-                      </a>
-                    )}
-                  </div>
-                )}
-              </div>
+                  <ImageIcon className="w-10 h-10" strokeWidth={1.4} />
+                </div>
+              )}
             </div>
-          </div>
-        );
-      })}
+          );
+        })}
 
-      {/* Carousel Controls (Only when multiple banners exist) */}
+        {/* Icon-Only Prev / Next Arrows (Only when multiple banners exist — zero text over image) */}
+        {banners.length > 1 && (
+          <>
+            <button
+              type="button"
+              onClick={goPrev}
+              aria-label="Previous banner"
+              className="inline-flex items-center justify-center w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-white/85 hover:bg-white border border-slate-200/80 text-slate-800 shadow-sm transition-colors absolute left-3 sm:left-4 top-1/2 -translate-y-1/2 z-20 cursor-pointer"
+            >
+              <ChevronLeft className="w-5 h-5" />
+            </button>
+
+            <button
+              type="button"
+              onClick={goNext}
+              aria-label="Next banner"
+              className="inline-flex items-center justify-center w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-white/85 hover:bg-white border border-slate-200/80 text-slate-800 shadow-sm transition-colors absolute right-3 sm:right-4 top-1/2 -translate-y-1/2 z-20 cursor-pointer"
+            >
+              <ChevronRight className="w-5 h-5" />
+            </button>
+          </>
+        )}
+      </div>
+
+      {/* Minimal External Pagination Bar Below Image (Only when multiple banners exist) */}
       {banners.length > 1 && (
-        <>
-          <button
-            type="button"
-            onClick={goPrev}
-            aria-label="Previous banner"
-            className="hidden sm:inline-flex items-center justify-center w-10 h-10 rounded-full bg-white/15 hover:bg-white/25 border border-white/25 text-white backdrop-blur-sm transition-colors absolute left-4 top-1/2 -translate-y-1/2 z-20 cursor-pointer"
-          >
-            <ChevronLeft className="w-5 h-5" />
-          </button>
-
-          <button
-            type="button"
-            onClick={goNext}
-            aria-label="Next banner"
-            className="hidden sm:inline-flex items-center justify-center w-10 h-10 rounded-full bg-white/15 hover:bg-white/25 border border-white/25 text-white backdrop-blur-sm transition-colors absolute right-4 top-1/2 -translate-y-1/2 z-20 cursor-pointer"
-          >
-            <ChevronRight className="w-5 h-5" />
-          </button>
-
-          <div className="absolute bottom-4 inset-x-0 z-20">
-            <div className="max-w-6xl mx-auto px-5 sm:px-8 flex items-center justify-between gap-4">
-              <div className="flex items-center gap-2" role="tablist" aria-label="Banner slides">
-                {banners.map((b, i) => {
-                  const selected = i === safeIndex;
-                  return (
-                    <button
-                      key={b.id || i}
-                      type="button"
-                      role="tab"
-                      aria-selected={selected}
-                      aria-label={`Show banner ${i + 1}: ${b.title}`}
-                      onClick={() => setActiveIndex(i)}
-                      className={`h-2 rounded-full transition-all cursor-pointer ${
-                        selected
-                          ? 'w-7 bg-[#E63946]'
-                          : 'w-2 bg-white/50 hover:bg-white/80'
-                      }`}
-                    />
-                  );
-                })}
-              </div>
-
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={goPrev}
-                  aria-label="Previous banner"
-                  className="sm:hidden inline-flex items-center justify-center w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 border border-white/20 text-white cursor-pointer"
-                >
-                  <ChevronLeft className="w-4 h-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={goNext}
-                  aria-label="Next banner"
-                  className="sm:hidden inline-flex items-center justify-center w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 border border-white/20 text-white cursor-pointer"
-                >
-                  <ChevronRight className="w-4 h-4" />
-                </button>
-                {autoPlay && !prefersReducedMotion && (
+        <div className="bg-white border-t border-slate-100 px-4 py-2.5">
+          <div className="max-w-6xl mx-auto flex items-center justify-center gap-3">
+            <div className="flex items-center gap-2" role="tablist" aria-label="Banner slides">
+              {banners.map((b, i) => {
+                const selected = i === safeIndex;
+                return (
                   <button
+                    key={b.id || i}
                     type="button"
-                    onClick={() => setUserPaused((p) => !p)}
-                    aria-label={userPaused ? 'Resume automatic banner rotation' : 'Pause automatic banner rotation'}
-                    className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 border border-white/20 text-white transition-colors cursor-pointer"
-                  >
-                    {userPaused ? <Play className="w-3.5 h-3.5" /> : <Pause className="w-3.5 h-3.5" />}
-                  </button>
-                )}
-              </div>
+                    role="tab"
+                    aria-selected={selected}
+                    aria-label={`Show banner ${i + 1}`}
+                    onClick={() => setActiveIndex(i)}
+                    className={`h-2 rounded-full transition-all cursor-pointer ${
+                      selected
+                        ? 'w-7 bg-[#E63946]'
+                        : 'w-2 bg-slate-300 hover:bg-[#F472B6]'
+                    }`}
+                  />
+                );
+              })}
             </div>
+
+            {autoPlay && !prefersReducedMotion && (
+              <button
+                type="button"
+                onClick={() => setUserPaused((p) => !p)}
+                aria-label={userPaused ? 'Resume automatic carousel' : 'Pause automatic carousel'}
+                className="inline-flex items-center justify-center w-7 h-7 rounded-full border border-slate-200 bg-white text-slate-600 hover:border-[#2563EB] hover:text-[#2563EB] transition-colors cursor-pointer"
+              >
+                {userPaused ? <Play className="w-3 h-3" /> : <Pause className="w-3 h-3" />}
+              </button>
+            )}
           </div>
-        </>
+        </div>
       )}
     </div>
   );

@@ -1,9 +1,6 @@
 import { useState, type ChangeEvent } from 'react';
 import {
   AlertCircle,
-  AlignCenter,
-  AlignLeft,
-  AlignRight,
   ArrowDown,
   ArrowUp,
   CheckCircle2,
@@ -11,11 +8,14 @@ import {
   EyeOff,
   History,
   Image as ImageIcon,
+  Info,
+  Maximize2,
   Monitor,
   Pencil,
   Plus,
   Send,
   Smartphone,
+  Tablet,
   Trash2,
   Upload,
   X,
@@ -31,11 +31,22 @@ import {
   type HomepageBannerInput,
 } from '../../lib/firestoreService';
 import { uploadMediaFile } from '../../lib/storageService';
-import { HomepageBannerCarousel } from '../../components/HomepageBannerCarousel';
+import {
+  BANNER_RECOMMENDATIONS,
+  detectFormatFromMimeOrName,
+  detectImageMetadataFromFile,
+  detectImageMetadataFromUrl,
+  formatAspectRatio,
+  formatFileSize,
+} from '../../lib/imageMetadata';
+import {
+  HomepageBannerCarousel,
+  type BannerPreviewMode,
+} from '../../components/HomepageBannerCarousel';
 import { ResilientImage } from '../../components/ResilientImage';
 import type {
   BannerImagePosition,
-  BannerTextAlignment,
+  BannerObjectFit,
   HomepageBannerItem,
 } from '../../types/rikzen';
 
@@ -43,17 +54,6 @@ interface AdminBannerManagerPanelProps {
   banners: HomepageBannerItem[];
   onRefresh: () => Promise<void>;
 }
-
-const INTERNAL_PAGE_PRESETS: { label: string; value: string }[] = [
-  { label: 'Request a Quote (/request-quote)', value: '/request-quote' },
-  { label: 'Services (/services)', value: '/services' },
-  { label: 'Our Projects (/projects)', value: '/projects' },
-  { label: 'Gallery (/gallery)', value: '/gallery' },
-  { label: 'About RIKZEN (/about)', value: '/about' },
-  { label: 'Contact Us (/contact)', value: '/contact' },
-  { label: 'Client Reviews (/reviews)', value: '/reviews' },
-  { label: 'Track Enquiry (/track-enquiry)', value: '/track-enquiry' },
-];
 
 const IMAGE_POSITIONS: { value: BannerImagePosition; label: string }[] = [
   { value: 'center', label: 'Center' },
@@ -66,19 +66,58 @@ const IMAGE_POSITIONS: { value: BannerImagePosition; label: string }[] = [
 function createEmptyForm(nextOrder: number): HomepageBannerInput {
   return {
     title: '',
-    subtitle: 'RIKZEN Digital Solutions',
-    description: '',
     desktopImageUrl: '',
     mobileImageUrl: '',
-    buttonText: 'Start Your Project',
-    buttonUrl: '/request-quote',
-    textAlignment: 'left',
+    desktopWidth: 0,
+    desktopHeight: 0,
+    desktopFileSize: 0,
+    desktopFormat: '',
+    mobileWidth: 0,
+    mobileHeight: 0,
+    mobileFileSize: 0,
+    mobileFormat: '',
+    objectFit: 'contain',
     imagePosition: 'center',
-    overlayOpacity: 48,
     displayOrder: nextOrder,
     isActive: true,
     publicationStatus: 'draft',
   };
+}
+
+interface ImageSpecBadgeProps {
+  width?: number;
+  height?: number;
+  fileSize?: number;
+  format?: string;
+  url?: string;
+}
+
+function ImageSpecGrid({ width = 0, height = 0, fileSize = 0, format = '', url = '' }: ImageSpecBadgeProps) {
+  const resolvedFormat = format || (url ? detectFormatFromMimeOrName('', url) : '—');
+  const dims = width > 0 && height > 0 ? `${width} × ${height} px` : 'Auto-detecting...';
+  const ratio = width > 0 && height > 0 ? formatAspectRatio(width, height) : '—';
+  const sizeLabel = fileSize > 0 ? formatFileSize(fileSize) : 'External URL';
+
+  return (
+    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 rounded-lg border border-slate-200 bg-white p-3 text-xs">
+      <div>
+        <p className="text-[11px] text-slate-500">Dimensions</p>
+        <p className="mt-0.5 font-semibold tabular-nums text-slate-900">{dims}</p>
+      </div>
+      <div>
+        <p className="text-[11px] text-slate-500">Aspect Ratio</p>
+        <p className="mt-0.5 font-semibold tabular-nums text-slate-900">{ratio}</p>
+      </div>
+      <div>
+        <p className="text-[11px] text-slate-500">File Size</p>
+        <p className="mt-0.5 font-semibold tabular-nums text-slate-900">{sizeLabel}</p>
+      </div>
+      <div>
+        <p className="text-[11px] text-slate-500">Format</p>
+        <p className="mt-0.5 font-semibold text-[#2563EB]">{resolvedFormat}</p>
+      </div>
+    </div>
+  );
 }
 
 export function AdminBannerManagerPanel({
@@ -89,9 +128,10 @@ export function AdminBannerManagerPanel({
   const [editorOpen, setEditorOpen] = useState(false);
   const [form, setForm] = useState<HomepageBannerInput>(() => createEmptyForm(1));
 
-  const [previewViewport, setPreviewViewport] = useState<'desktop' | 'mobile'>('desktop');
+  const [previewViewport, setPreviewViewport] = useState<Exclude<BannerPreviewMode, 'responsive'>>('desktop');
   const [modalPreviewBanner, setModalPreviewBanner] = useState<HomepageBannerItem | null>(null);
-  const [modalPreviewMode, setModalPreviewMode] = useState<'desktop' | 'mobile'>('desktop');
+  const [modalPreviewMode, setModalPreviewMode] =
+    useState<Exclude<BannerPreviewMode, 'responsive'>>('desktop');
 
   const [uploadingDesktop, setUploadingDesktop] = useState(false);
   const [uploadingMobile, setUploadingMobile] = useState(false);
@@ -119,22 +159,55 @@ export function AdminBannerManagerPanel({
     setNotice(null);
     setEditingBanner(banner);
     setForm({
-      title: banner.title,
-      subtitle: banner.subtitle,
-      description: banner.description,
+      title: banner.title || '',
       desktopImageUrl: banner.desktopImageUrl,
-      mobileImageUrl: banner.mobileImageUrl,
-      buttonText: banner.buttonText,
-      buttonUrl: banner.buttonUrl,
-      textAlignment: banner.textAlignment || 'left',
+      mobileImageUrl: banner.mobileImageUrl || '',
+      desktopWidth: banner.desktopWidth || 0,
+      desktopHeight: banner.desktopHeight || 0,
+      desktopFileSize: banner.desktopFileSize || 0,
+      desktopFormat:
+        banner.desktopFormat ||
+        (banner.desktopImageUrl ? detectFormatFromMimeOrName('', banner.desktopImageUrl) : ''),
+      mobileWidth: banner.mobileWidth || 0,
+      mobileHeight: banner.mobileHeight || 0,
+      mobileFileSize: banner.mobileFileSize || 0,
+      mobileFormat:
+        banner.mobileFormat ||
+        (banner.mobileImageUrl ? detectFormatFromMimeOrName('', banner.mobileImageUrl) : ''),
+      objectFit: banner.objectFit === 'cover' ? 'cover' : 'contain',
       imagePosition: banner.imagePosition || 'center',
-      overlayOpacity: banner.overlayOpacity ?? 48,
       displayOrder: banner.displayOrder ?? 1,
       isActive: banner.isActive,
       publicationStatus: banner.publicationStatus,
     });
     setPreviewViewport('desktop');
     setEditorOpen(true);
+
+    // Backfill dimensions for older banners that were saved before metadata detection
+    if (banner.desktopImageUrl && (!banner.desktopWidth || !banner.desktopHeight)) {
+      void detectImageMetadataFromUrl(banner.desktopImageUrl)
+        .then((meta) => {
+          setForm((prev) => ({
+            ...prev,
+            desktopWidth: meta.width,
+            desktopHeight: meta.height,
+            desktopFormat: prev.desktopFormat || meta.format,
+          }));
+        })
+        .catch(() => undefined);
+    }
+    if (banner.mobileImageUrl && (!banner.mobileWidth || !banner.mobileHeight)) {
+      void detectImageMetadataFromUrl(banner.mobileImageUrl)
+        .then((meta) => {
+          setForm((prev) => ({
+            ...prev,
+            mobileWidth: meta.width,
+            mobileHeight: meta.height,
+            mobileFormat: prev.mobileFormat || meta.format,
+          }));
+        })
+        .catch(() => undefined);
+    }
   };
 
   const closeEditor = () => {
@@ -152,6 +225,7 @@ export function AdminBannerManagerPanel({
     if (!file) return;
 
     setError(null);
+    setNotice(null);
     if (variant === 'desktop') {
       setUploadingDesktop(true);
     } else {
@@ -159,16 +233,37 @@ export function AdminBannerManagerPanel({
     }
 
     try {
+      // 1. Automatically detect width, height, aspect ratio, file size, and format
+      const detected = await detectImageMetadataFromFile(file);
+
+      // 2. Upload image to Firebase Storage
       const uploaded = await uploadMediaFile(file, 'banners', variant);
+
       setForm((prev) =>
         variant === 'desktop'
-          ? { ...prev, desktopImageUrl: uploaded.url }
-          : { ...prev, mobileImageUrl: uploaded.url },
+          ? {
+              ...prev,
+              desktopImageUrl: uploaded.url,
+              desktopWidth: detected.width,
+              desktopHeight: detected.height,
+              desktopFileSize: detected.fileSize,
+              desktopFormat: detected.format,
+              title: prev.title || file.name.replace(/\.[^.]+$/, '').slice(0, 80),
+            }
+          : {
+              ...prev,
+              mobileImageUrl: uploaded.url,
+              mobileWidth: detected.width,
+              mobileHeight: detected.height,
+              mobileFileSize: detected.fileSize,
+              mobileFormat: detected.format,
+            },
       );
+
       setNotice(
-        variant === 'desktop'
-          ? 'Desktop banner image uploaded. Preview updated below.'
-          : 'Mobile banner image uploaded. Switch preview to Mobile to inspect.',
+        `${variant === 'desktop' ? 'Desktop' : 'Mobile'} banner uploaded (${detected.width} × ${
+          detected.height
+        } px · ${formatFileSize(detected.fileSize)} · ${detected.format}).`,
       );
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Banner image upload failed.');
@@ -178,6 +273,31 @@ export function AdminBannerManagerPanel({
       } else {
         setUploadingMobile(false);
       }
+    }
+  };
+
+  const handleUrlBlurDetect = async (variant: 'desktop' | 'mobile', url: string) => {
+    const clean = url.trim();
+    if (!clean) return;
+    try {
+      const detected = await detectImageMetadataFromUrl(clean);
+      setForm((prev) =>
+        variant === 'desktop'
+          ? {
+              ...prev,
+              desktopWidth: detected.width,
+              desktopHeight: detected.height,
+              desktopFormat: detected.format,
+            }
+          : {
+              ...prev,
+              mobileWidth: detected.width,
+              mobileHeight: detected.height,
+              mobileFormat: detected.format,
+            },
+      );
+    } catch {
+      // Ignore if remote host blocks image probe; preview still renders cleanly
     }
   };
 
@@ -204,8 +324,8 @@ export function AdminBannerManagerPanel({
       setEditingBanner(null);
       setNotice(
         targetStatus === 'published'
-          ? 'Banner published live to the RIKZEN homepage.'
-          : 'Banner saved as draft. Only published active banners appear on the homepage.',
+          ? 'Image-only banner published live to the RIKZEN homepage.'
+          : 'Banner saved as draft. Only published enabled banners appear on the homepage.',
       );
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to save banner.');
@@ -222,14 +342,14 @@ export function AdminBannerManagerPanel({
       publicationStatus: 'published',
     });
     if (issues.length > 0) {
-      setError(`Cannot publish "${banner.title || 'Untitled'}": ${issues.join(' ')}`);
+      setError(issues.join(' '));
       return;
     }
     setSavingAction(`publish-${banner.id}`);
     try {
       await publishHomepageBannerAdmin(banner);
       await onRefresh();
-      setNotice(`"${banner.title}" is now published.`);
+      setNotice('Banner published live to the homepage.');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to publish banner.');
     } finally {
@@ -248,7 +368,7 @@ export function AdminBannerManagerPanel({
         setEditorOpen(false);
         setEditingBanner(null);
       }
-      setNotice(`Reverted "${banner.title}" to its previous published version.`);
+      setNotice('Banner reverted to its previous published image version.');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to revert banner.');
     } finally {
@@ -265,11 +385,11 @@ export function AdminBannerManagerPanel({
       await onRefresh();
       setNotice(
         !banner.isActive
-          ? `"${banner.title}" activated.`
-          : `"${banner.title}" deactivated and hidden from public visitors.`,
+          ? 'Banner enabled.'
+          : 'Banner disabled and hidden from the public homepage.',
       );
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to update active status.');
+      setError(err instanceof Error ? err.message : 'Unable to update banner status.');
     } finally {
       setSavingAction(null);
     }
@@ -305,7 +425,7 @@ export function AdminBannerManagerPanel({
       await deleteHomepageBannerAdmin(banner.id);
       setConfirmDeleteId(null);
       await onRefresh();
-      setNotice(`Banner "${banner.title}" deleted.`);
+      setNotice('Banner deleted.');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to delete banner.');
     } finally {
@@ -318,18 +438,21 @@ export function AdminBannerManagerPanel({
     publicationStatus: 'published',
   });
 
+  const lowResDesktopWarning =
+    (form.desktopWidth || 0) > 0 && (form.desktopWidth || 0) < 960;
+
   return (
     <div className="space-y-6">
       {/* Header Bar */}
       <div className="rounded-xl border border-pink-200/70 rikzen-soft-band p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wide text-[#E63946]">
-            Homepage Management · Banner Manager
+            Homepage Management · Image-Only Banner Manager
           </p>
-          <h2 className="mt-1 text-xl font-bold text-slate-900">Homepage Banners</h2>
+          <h2 className="mt-1 text-xl font-bold text-slate-900">Image-Only Homepage Banners</h2>
           <p className="mt-1 text-sm text-slate-600">
-            Upload desktop &amp; mobile banners, customize text and overlay contrast, preview live,
-            and publish only when ready.
+            Upload crisp full-width banner images with automatic size &amp; aspect-ratio detection.
+            No headings, text overlays, or buttons are placed over your artwork.
           </p>
           <div className="mt-3 flex flex-wrap items-center gap-4 text-xs font-medium text-slate-600 tabular-nums">
             <span>
@@ -363,9 +486,47 @@ export function AdminBannerManagerPanel({
               className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-semibold text-white bg-[#E63946] hover:bg-[#D12C39] transition-colors cursor-pointer"
             >
               <Plus className="w-4 h-4" />
-              <span>Add New Banner</span>
+              <span>Upload New Banner</span>
             </button>
           )}
+        </div>
+      </div>
+
+      {/* Recommended Banner Dimensions Guide */}
+      <div className="rounded-xl border border-slate-200 bg-white p-5">
+        <div className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+          <Info className="w-4 h-4 text-[#2563EB]" />
+          <span>Recommended Banner Dimensions</span>
+        </div>
+        <div className="mt-3 grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+          <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-3.5 space-y-1">
+            <p className="font-semibold text-slate-900 flex items-center gap-1.5">
+              <Monitor className="w-3.5 h-3.5 text-[#2563EB]" />
+              {BANNER_RECOMMENDATIONS.desktop.label}
+            </p>
+            <p className="font-medium text-slate-800">{BANNER_RECOMMENDATIONS.desktop.dimensions}</p>
+            <p className="text-slate-500">{BANNER_RECOMMENDATIONS.desktop.ratio}</p>
+            <p className="text-slate-500">{BANNER_RECOMMENDATIONS.desktop.formats}</p>
+          </div>
+
+          <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-3.5 space-y-1">
+            <p className="font-semibold text-slate-900 flex items-center gap-1.5">
+              <Tablet className="w-3.5 h-3.5 text-[#2563EB]" />
+              {BANNER_RECOMMENDATIONS.tablet.label}
+            </p>
+            <p className="font-medium text-slate-800">{BANNER_RECOMMENDATIONS.tablet.dimensions}</p>
+            <p className="text-slate-500">{BANNER_RECOMMENDATIONS.tablet.ratio}</p>
+          </div>
+
+          <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-3.5 space-y-1">
+            <p className="font-semibold text-slate-900 flex items-center gap-1.5">
+              <Smartphone className="w-3.5 h-3.5 text-[#E63946]" />
+              {BANNER_RECOMMENDATIONS.mobile.label}
+            </p>
+            <p className="font-medium text-slate-800">{BANNER_RECOMMENDATIONS.mobile.dimensions}</p>
+            <p className="text-slate-500">{BANNER_RECOMMENDATIONS.mobile.ratio}</p>
+            <p className="text-slate-500">{BANNER_RECOMMENDATIONS.mobile.formats}</p>
+          </div>
         </div>
       </div>
 
@@ -397,16 +558,16 @@ export function AdminBannerManagerPanel({
         </div>
       )}
 
-      {/* VISUAL EDITOR + LIVE PREVIEW */}
+      {/* IMAGE-ONLY BANNER EDITOR + LIVE RESPONSIVE PREVIEW */}
       {editorOpen && (
         <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden">
           <div className="px-6 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 bg-slate-50/70">
             <div>
               <h3 className="text-base font-bold text-slate-900">
-                {editingBanner ? `Edit Banner: ${editingBanner.title || 'Untitled'}` : 'Create Homepage Banner'}
+                {editingBanner ? 'Edit / Replace Banner Image' : 'Upload New Image-Only Banner'}
               </h3>
               <p className="text-xs text-slate-500">
-                Changes are only visible to public visitors after clicking Publish Changes.
+                Displays strictly the uploaded image — zero headings, zero buttons, zero overlays.
               </p>
             </div>
             {editingBanner?.previousPublishedVersion && (
@@ -417,20 +578,20 @@ export function AdminBannerManagerPanel({
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-300 bg-white text-xs font-medium text-slate-800 hover:border-[#2563EB] hover:text-[#2563EB] disabled:opacity-50 cursor-pointer"
               >
                 <History className="w-3.5 h-3.5" />
-                <span>Revert to Previous Published Version</span>
+                <span>Revert to Previous Published Image</span>
               </button>
             )}
           </div>
 
           <div className="p-6 space-y-8">
-            {/* LIVE INTERACTIVE PREVIEW */}
+            {/* LIVE IMAGE-ONLY PREVIEW (Desktop / Tablet / Mobile) */}
             <div className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-2">
                   <Eye className="w-4 h-4 text-[#2563EB]" />
-                  <span className="text-sm font-semibold text-slate-900">Live Preview</span>
+                  <span className="text-sm font-semibold text-slate-900">Live Image Preview</span>
                   <span className="text-xs text-slate-500">
-                    (Exact homepage rendering)
+                    (Automatic height from uploaded image proportions)
                   </span>
                 </div>
 
@@ -449,6 +610,18 @@ export function AdminBannerManagerPanel({
                   </button>
                   <button
                     type="button"
+                    onClick={() => setPreviewViewport('tablet')}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer ${
+                      previewViewport === 'tablet'
+                        ? 'bg-white text-[#2563EB] shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    <Tablet className="w-3.5 h-3.5" />
+                    <span>Tablet</span>
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => setPreviewViewport('mobile')}
                     className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer ${
                       previewViewport === 'mobile'
@@ -463,424 +636,325 @@ export function AdminBannerManagerPanel({
               </div>
 
               <div className="rounded-xl border border-slate-200 bg-slate-100/80 p-3 sm:p-4 flex justify-center">
-                <div
-                  className={`rounded-xl overflow-hidden border border-slate-300/70 shadow-sm transition-all ${
-                    previewViewport === 'mobile' ? 'w-full max-w-[380px]' : 'w-full'
-                  }`}
-                >
-                  <HomepageBannerCarousel
-                    banners={[
-                      {
-                        id: editingBanner?.id || 'preview',
-                        title: form.title || 'Your Banner Heading Appears Here',
-                        subtitle: form.subtitle,
-                        description:
-                          form.description ||
-                          'Add a clear description to introduce your featured service, offer, or portfolio highlight.',
-                        desktopImageUrl: form.desktopImageUrl,
-                        mobileImageUrl: form.mobileImageUrl,
-                        buttonText: form.buttonText,
-                        buttonUrl: form.buttonUrl,
-                        textAlignment: form.textAlignment,
-                        imagePosition: form.imagePosition,
-                        overlayOpacity: form.overlayOpacity,
-                      },
-                    ]}
-                    previewMode={previewViewport}
-                    autoPlay={false}
-                    disableLinks
-                  />
-                </div>
+                {form.desktopImageUrl || form.mobileImageUrl ? (
+                  <div
+                    className={`rounded-lg overflow-hidden border border-slate-300/70 shadow-sm bg-white transition-all ${
+                      previewViewport === 'mobile'
+                        ? 'w-full max-w-[375px]'
+                        : previewViewport === 'tablet'
+                          ? 'w-full max-w-[720px]'
+                          : 'w-full'
+                    }`}
+                  >
+                    <HomepageBannerCarousel
+                      banners={[
+                        {
+                          id: editingBanner?.id || 'preview',
+                          title: form.title,
+                          desktopImageUrl: form.desktopImageUrl,
+                          mobileImageUrl: form.mobileImageUrl,
+                          desktopWidth: form.desktopWidth,
+                          desktopHeight: form.desktopHeight,
+                          mobileWidth: form.mobileWidth,
+                          mobileHeight: form.mobileHeight,
+                          objectFit: form.objectFit,
+                          imagePosition: form.imagePosition,
+                        },
+                      ]}
+                      previewMode={previewViewport}
+                      autoPlay={false}
+                    />
+                  </div>
+                ) : (
+                  <div className="w-full py-16 text-center text-slate-500 space-y-2">
+                    <ImageIcon className="w-9 h-9 mx-auto text-slate-300" strokeWidth={1.5} />
+                    <p className="text-sm font-medium text-slate-700">
+                      Upload a desktop banner image below to preview it here
+                    </p>
+                    <p className="text-xs text-slate-500">
+                      Dimensions, aspect ratio, file size, and format are detected automatically.
+                    </p>
+                  </div>
+                )}
               </div>
             </div>
 
-            {/* FORM CONTROLS */}
+            {/* DESKTOP & MOBILE UPLOAD CARDS */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              {/* Column 1: Images & Visual Styling */}
-              <div className="space-y-5">
-                <h4 className="text-sm font-bold text-slate-900 border-b border-slate-100 pb-2">
-                  1. Banner Images (Desktop &amp; Mobile)
-                </h4>
+              {/* Desktop Upload Card */}
+              <div className="rounded-xl border border-slate-200 bg-slate-50/50 p-5 space-y-4">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-2 text-sm font-bold text-slate-900">
+                    <Monitor className="w-4 h-4 text-[#2563EB]" />
+                    Desktop Banner Image *
+                  </span>
+                  <span className="text-[11px] font-medium text-slate-500">1920 × 700 px ideal</span>
+                </div>
 
-                {/* Desktop Image */}
-                <div className="rounded-xl border border-slate-200 bg-slate-50/50 p-4 space-y-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-900">
-                      <Monitor className="w-4 h-4 text-[#2563EB]" />
-                      Desktop Banner Image *
-                    </span>
-                    <span className="text-xs text-slate-500">Recommended 1920×800px</span>
-                  </div>
-
-                  {form.desktopImageUrl && (
-                    <div className="relative rounded-lg overflow-hidden border border-slate-200 bg-slate-900 h-28">
+                {form.desktopImageUrl && (
+                  <div className="space-y-3">
+                    <div className="relative rounded-lg overflow-hidden border border-slate-200 bg-white h-36 flex items-center justify-center">
                       <ResilientImage
                         src={form.desktopImageUrl}
                         alt="Desktop banner preview"
-                        className="w-full h-full object-cover"
+                        className="w-full h-full object-contain"
                       />
                       <button
                         type="button"
-                        onClick={() => setForm((p) => ({ ...p, desktopImageUrl: '' }))}
-                        aria-label="Remove desktop image"
+                        onClick={() =>
+                          setForm((p) => ({
+                            ...p,
+                            desktopImageUrl: '',
+                            desktopWidth: 0,
+                            desktopHeight: 0,
+                            desktopFileSize: 0,
+                            desktopFormat: '',
+                          }))
+                        }
+                        aria-label="Remove desktop banner image"
                         className="absolute top-2 right-2 p-1.5 rounded-md bg-slate-900/80 text-white hover:bg-[#E63946] cursor-pointer"
                       >
                         <X className="w-3.5 h-3.5" />
                       </button>
                     </div>
-                  )}
 
-                  <div className="flex flex-wrap items-center gap-2.5">
-                    <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold text-white bg-[#2563EB] hover:bg-[#1D4ED8] transition-colors cursor-pointer">
-                      <Upload className="w-3.5 h-3.5" />
-                      <span>
-                        {uploadingDesktop
-                          ? 'Uploading...'
-                          : form.desktopImageUrl
-                            ? 'Replace Desktop Image'
-                            : 'Upload Desktop Image'}
-                      </span>
-                      <input
-                        type="file"
-                        accept="image/png,image/jpeg,image/webp"
-                        disabled={uploadingDesktop}
-                        onChange={(e) => void handleImageUpload(e, 'desktop')}
-                        className="hidden"
-                      />
-                    </label>
-                    <span className="text-xs text-slate-500">PNG, JPG, WebP (max 8 MB)</span>
+                    <ImageSpecGrid
+                      width={form.desktopWidth}
+                      height={form.desktopHeight}
+                      fileSize={form.desktopFileSize}
+                      format={form.desktopFormat}
+                      url={form.desktopImageUrl}
+                    />
+
+                    {lowResDesktopWarning && (
+                      <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+                        Heads up: This image is {form.desktopWidth}px wide. For crisp full-width
+                        desktop screens, 1440px–1920px wide images look sharpest.
+                      </p>
+                    )}
                   </div>
+                )}
 
-                  <input
-                    type="url"
-                    value={form.desktopImageUrl}
-                    onChange={(e) => setForm((p) => ({ ...p, desktopImageUrl: e.target.value }))}
-                    placeholder="Or paste an HTTPS image URL..."
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-800 focus:outline-none focus:border-[#2563EB]"
-                  />
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <label className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold text-white bg-[#2563EB] hover:bg-[#1D4ED8] transition-colors cursor-pointer">
+                    <Upload className="w-3.5 h-3.5" />
+                    <span>
+                      {uploadingDesktop
+                        ? 'Uploading & Detecting...'
+                        : form.desktopImageUrl
+                          ? 'Replace Desktop Image'
+                          : 'Upload Desktop Image'}
+                    </span>
+                    <input
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp,image/gif"
+                      disabled={uploadingDesktop}
+                      onChange={(e) => void handleImageUpload(e, 'desktop')}
+                      className="hidden"
+                    />
+                  </label>
+                  <span className="text-xs text-slate-500">WebP, PNG, JPEG, GIF (max 8 MB)</span>
                 </div>
 
-                {/* Mobile Image */}
-                <div className="rounded-xl border border-slate-200 bg-slate-50/50 p-4 space-y-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-900">
-                      <Smartphone className="w-4 h-4 text-[#E63946]" />
-                      Mobile Banner Image (Optional)
-                    </span>
-                    <span className="text-xs text-slate-500">Recommended 800×900px</span>
-                  </div>
-                  <p className="text-xs text-slate-500">
-                    If left empty, mobile screens cleanly adapt the desktop banner image.
-                  </p>
+                <input
+                  type="url"
+                  value={form.desktopImageUrl}
+                  onChange={(e) => setForm((p) => ({ ...p, desktopImageUrl: e.target.value }))}
+                  onBlur={(e) => void handleUrlBlurDetect('desktop', e.target.value)}
+                  placeholder="Or paste an HTTPS desktop image URL..."
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-800 focus:outline-none focus:border-[#2563EB]"
+                />
+              </div>
 
-                  {form.mobileImageUrl && (
-                    <div className="relative rounded-lg overflow-hidden border border-slate-200 bg-slate-900 h-28 w-40">
+              {/* Mobile Upload Card */}
+              <div className="rounded-xl border border-slate-200 bg-slate-50/50 p-5 space-y-4">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-2 text-sm font-bold text-slate-900">
+                    <Smartphone className="w-4 h-4 text-[#E63946]" />
+                    Mobile Banner Image (Optional)
+                  </span>
+                  <span className="text-[11px] font-medium text-slate-500">1080 × 1080 / 720 px</span>
+                </div>
+
+                <p className="text-xs text-slate-500">
+                  Upload a dedicated mobile banner if you want a taller composition on phones. If
+                  left empty, mobile screens automatically scale your desktop image without distortion.
+                </p>
+
+                {form.mobileImageUrl && (
+                  <div className="space-y-3">
+                    <div className="relative rounded-lg overflow-hidden border border-slate-200 bg-white h-36 flex items-center justify-center">
                       <ResilientImage
                         src={form.mobileImageUrl}
                         alt="Mobile banner preview"
-                        className="w-full h-full object-cover"
+                        className="w-full h-full object-contain"
                       />
                       <button
                         type="button"
-                        onClick={() => setForm((p) => ({ ...p, mobileImageUrl: '' }))}
-                        aria-label="Remove mobile image"
+                        onClick={() =>
+                          setForm((p) => ({
+                            ...p,
+                            mobileImageUrl: '',
+                            mobileWidth: 0,
+                            mobileHeight: 0,
+                            mobileFileSize: 0,
+                            mobileFormat: '',
+                          }))
+                        }
+                        aria-label="Remove mobile banner image"
                         className="absolute top-2 right-2 p-1.5 rounded-md bg-slate-900/80 text-white hover:bg-[#E63946] cursor-pointer"
                       >
                         <X className="w-3.5 h-3.5" />
                       </button>
                     </div>
-                  )}
 
-                  <div className="flex flex-wrap items-center gap-2.5">
-                    <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold text-slate-800 border border-slate-300 bg-white hover:border-[#2563EB] hover:text-[#2563EB] transition-colors cursor-pointer">
-                      <Upload className="w-3.5 h-3.5" />
-                      <span>
-                        {uploadingMobile
-                          ? 'Uploading...'
-                          : form.mobileImageUrl
-                            ? 'Replace Mobile Image'
-                            : 'Upload Mobile Image'}
-                      </span>
-                      <input
-                        type="file"
-                        accept="image/png,image/jpeg,image/webp"
-                        disabled={uploadingMobile}
-                        onChange={(e) => void handleImageUpload(e, 'mobile')}
-                        className="hidden"
-                      />
-                    </label>
-                  </div>
-
-                  <input
-                    type="url"
-                    value={form.mobileImageUrl}
-                    onChange={(e) => setForm((p) => ({ ...p, mobileImageUrl: e.target.value }))}
-                    placeholder="Or paste an optional mobile HTTPS image URL..."
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-800 focus:outline-none focus:border-[#2563EB]"
-                  />
-                </div>
-
-                {/* Layout & Overlay Controls */}
-                <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-4">
-                  <h4 className="text-sm font-semibold text-slate-900">
-                    Layout, Alignment &amp; Overlay
-                  </h4>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    {/* Text Alignment */}
-                    <div>
-                      <span className="block text-xs font-medium text-slate-700 mb-1.5">
-                        Text Alignment
-                      </span>
-                      <div className="grid grid-cols-3 gap-1.5">
-                        {(
-                          [
-                            { id: 'left', label: 'Left', Icon: AlignLeft },
-                            { id: 'center', label: 'Center', Icon: AlignCenter },
-                            { id: 'right', label: 'Right', Icon: AlignRight },
-                          ] as {
-                            id: BannerTextAlignment;
-                            label: string;
-                            Icon: typeof AlignLeft;
-                          }[]
-                        ).map(({ id, label, Icon }) => (
-                          <button
-                            key={id}
-                            type="button"
-                            onClick={() => setForm((p) => ({ ...p, textAlignment: id }))}
-                            className={`flex items-center justify-center gap-1 py-2 rounded-lg border text-xs font-medium transition-colors cursor-pointer ${
-                              form.textAlignment === id
-                                ? 'border-[#2563EB] bg-blue-50 text-[#2563EB]'
-                                : 'border-slate-200 text-slate-600 hover:bg-slate-50'
-                            }`}
-                          >
-                            <Icon className="w-3.5 h-3.5" />
-                            <span>{label}</span>
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-
-                    {/* Image Position */}
-                    <div>
-                      <label
-                        htmlFor="bnr-img-pos"
-                        className="block text-xs font-medium text-slate-700 mb-1.5"
-                      >
-                        Image Positioning
-                      </label>
-                      <select
-                        id="bnr-img-pos"
-                        value={form.imagePosition}
-                        onChange={(e) =>
-                          setForm((p) => ({
-                            ...p,
-                            imagePosition: e.target.value as BannerImagePosition,
-                          }))
-                        }
-                        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-[#2563EB]"
-                      >
-                        {IMAGE_POSITIONS.map((pos) => (
-                          <option key={pos.value} value={pos.value}>
-                            {pos.label}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
-
-                  {/* Overlay Intensity Slider */}
-                  <div>
-                    <div className="flex items-center justify-between text-xs mb-1.5">
-                      <label htmlFor="bnr-overlay" className="font-medium text-slate-700">
-                        Overlay Intensity (Text Readability Scrim)
-                      </label>
-                      <span className="font-semibold tabular-nums text-[#2563EB]">
-                        {form.overlayOpacity}%
-                      </span>
-                    </div>
-                    <input
-                      id="bnr-overlay"
-                      type="range"
-                      min={0}
-                      max={85}
-                      step={5}
-                      value={form.overlayOpacity}
-                      onChange={(e) =>
-                        setForm((p) => ({ ...p, overlayOpacity: Number(e.target.value) }))
-                      }
-                      className="w-full accent-[#2563EB] cursor-pointer"
+                    <ImageSpecGrid
+                      width={form.mobileWidth}
+                      height={form.mobileHeight}
+                      fileSize={form.mobileFileSize}
+                      format={form.mobileFormat}
+                      url={form.mobileImageUrl}
                     />
-                    <div className="flex justify-between text-[11px] text-slate-400">
-                      <span>0% Clear</span>
-                      <span>45% Balanced</span>
-                      <span>85% Deep Contrast</span>
-                    </div>
                   </div>
+                )}
+
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <label className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold text-slate-800 border border-slate-300 bg-white hover:border-[#2563EB] hover:text-[#2563EB] transition-colors cursor-pointer">
+                    <Upload className="w-3.5 h-3.5" />
+                    <span>
+                      {uploadingMobile
+                        ? 'Uploading & Detecting...'
+                        : form.mobileImageUrl
+                          ? 'Replace Mobile Image'
+                          : 'Upload Mobile Image'}
+                    </span>
+                    <input
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp,image/gif"
+                      disabled={uploadingMobile}
+                      onChange={(e) => void handleImageUpload(e, 'mobile')}
+                      className="hidden"
+                    />
+                  </label>
                 </div>
+
+                <input
+                  type="url"
+                  value={form.mobileImageUrl}
+                  onChange={(e) => setForm((p) => ({ ...p, mobileImageUrl: e.target.value }))}
+                  onBlur={(e) => void handleUrlBlurDetect('mobile', e.target.value)}
+                  placeholder="Or paste an optional mobile HTTPS image URL..."
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-800 focus:outline-none focus:border-[#2563EB]"
+                />
+              </div>
+            </div>
+
+            {/* DISPLAY SETTINGS (Image Scaling, Position, Order, Enable/Disable) */}
+            <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-4">
+              <div className="flex items-center gap-2">
+                <Maximize2 className="w-4 h-4 text-[#2563EB]" />
+                <h4 className="text-sm font-bold text-slate-900">Display &amp; Proportion Settings</h4>
               </div>
 
-              {/* Column 2: Copy, CTA Button & Visibility */}
-              <div className="space-y-5">
-                <h4 className="text-sm font-bold text-slate-900 border-b border-slate-100 pb-2">
-                  2. Banner Content &amp; Call-To-Action
-                </h4>
-
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <div>
-                  <label htmlFor="bnr-title" className="block text-xs font-medium text-slate-700 mb-1">
-                    Banner Heading *
-                  </label>
-                  <input
-                    id="bnr-title"
-                    type="text"
-                    maxLength={140}
-                    value={form.title}
-                    onChange={(e) => setForm((p) => ({ ...p, title: e.target.value }))}
-                    placeholder="e.g., Websites & Software That Help Your Business Grow."
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:outline-none focus:border-[#2563EB]"
-                  />
-                </div>
-
-                <div>
-                  <label htmlFor="bnr-subtitle" className="block text-xs font-medium text-slate-700 mb-1">
-                    Banner Subtitle (Optional Kicker)
-                  </label>
-                  <input
-                    id="bnr-subtitle"
-                    type="text"
-                    maxLength={160}
-                    value={form.subtitle}
-                    onChange={(e) => setForm((p) => ({ ...p, subtitle: e.target.value }))}
-                    placeholder="e.g., RIKZEN · Bettiah, Bihar"
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:outline-none focus:border-[#2563EB]"
-                  />
-                </div>
-
-                <div>
-                  <label htmlFor="bnr-desc" className="block text-xs font-medium text-slate-700 mb-1">
-                    Description
-                  </label>
-                  <textarea
-                    id="bnr-desc"
-                    rows={3}
-                    maxLength={500}
-                    value={form.description}
-                    onChange={(e) => setForm((p) => ({ ...p, description: e.target.value }))}
-                    placeholder="Short, clear description of what visitors should know..."
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:outline-none focus:border-[#2563EB] resize-y"
-                  />
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label htmlFor="bnr-btn-text" className="block text-xs font-medium text-slate-700 mb-1">
-                      Button Text
-                    </label>
-                    <input
-                      id="bnr-btn-text"
-                      type="text"
-                      maxLength={60}
-                      value={form.buttonText}
-                      onChange={(e) => setForm((p) => ({ ...p, buttonText: e.target.value }))}
-                      placeholder="e.g., Start Your Project"
-                      className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:outline-none focus:border-[#2563EB]"
-                    />
-                  </div>
-
-                  <div>
-                    <label htmlFor="bnr-btn-url" className="block text-xs font-medium text-slate-700 mb-1">
-                      Button Destination (Internal Page or URL)
-                    </label>
-                    <input
-                      id="bnr-btn-url"
-                      type="text"
-                      maxLength={500}
-                      value={form.buttonUrl}
-                      onChange={(e) => setForm((p) => ({ ...p, buttonUrl: e.target.value }))}
-                      placeholder="/request-quote or https://..."
-                      className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:outline-none focus:border-[#2563EB]"
-                    />
-                  </div>
-                </div>
-
-                {/* Quick-pick Internal Page Selector */}
-                <div>
-                  <label htmlFor="bnr-preset-url" className="block text-xs font-medium text-slate-600 mb-1">
-                    Quick-Pick Internal Page
+                  <label htmlFor="bnr-fit" className="block text-xs font-medium text-slate-700 mb-1">
+                    Image Fit Mode
                   </label>
                   <select
-                    id="bnr-preset-url"
-                    value={
-                      INTERNAL_PAGE_PRESETS.some((p) => p.value === form.buttonUrl)
-                        ? form.buttonUrl
-                        : ''
+                    id="bnr-fit"
+                    value={form.objectFit || 'contain'}
+                    onChange={(e) =>
+                      setForm((p) => ({
+                        ...p,
+                        objectFit: e.target.value as BannerObjectFit,
+                      }))
                     }
-                    onChange={(e) => {
-                      if (e.target.value) {
-                        setForm((p) => ({ ...p, buttonUrl: e.target.value }));
-                      }
-                    }}
-                    className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700 focus:outline-none focus:border-[#2563EB]"
+                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-[#2563EB]"
                   >
-                    <option value="">Choose a RIKZEN page...</option>
-                    {INTERNAL_PAGE_PRESETS.map((preset) => (
-                      <option key={preset.value} value={preset.value}>
-                        {preset.label}
+                    <option value="contain">Preserve Full Image (No Crop)</option>
+                    <option value="cover">Edge-to-Edge Fill (Cover)</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label htmlFor="bnr-pos" className="block text-xs font-medium text-slate-700 mb-1">
+                    Focal Alignment
+                  </label>
+                  <select
+                    id="bnr-pos"
+                    value={form.imagePosition || 'center'}
+                    onChange={(e) =>
+                      setForm((p) => ({
+                        ...p,
+                        imagePosition: e.target.value as BannerImagePosition,
+                      }))
+                    }
+                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-[#2563EB]"
+                  >
+                    {IMAGE_POSITIONS.map((pos) => (
+                      <option key={pos.value} value={pos.value}>
+                        {pos.label}
                       </option>
                     ))}
                   </select>
                 </div>
 
-                {/* Order & Active Toggle */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
-                  <div>
-                    <label htmlFor="bnr-order" className="block text-xs font-medium text-slate-700 mb-1">
-                      Display Order
-                    </label>
-                    <input
-                      id="bnr-order"
-                      type="number"
-                      min={1}
-                      max={100}
-                      value={form.displayOrder}
-                      onChange={(e) =>
-                        setForm((p) => ({
-                          ...p,
-                          displayOrder: Math.max(1, Math.min(100, Number(e.target.value) || 1)),
-                        }))
-                      }
-                      className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm tabular-nums text-slate-900 focus:outline-none focus:border-[#2563EB]"
-                    />
-                  </div>
-
-                  <div className="flex items-end pb-1">
-                    <label className="inline-flex items-center gap-2.5 cursor-pointer select-none">
-                      <input
-                        type="checkbox"
-                        checked={form.isActive}
-                        onChange={(e) => setForm((p) => ({ ...p, isActive: e.target.checked }))}
-                        className="w-4 h-4 rounded border-slate-300 accent-[#2563EB]"
-                      />
-                      <span className="text-sm font-medium text-slate-800">
-                        Active on Homepage
-                      </span>
-                    </label>
-                  </div>
+                <div>
+                  <label htmlFor="bnr-order" className="block text-xs font-medium text-slate-700 mb-1">
+                    Display Order
+                  </label>
+                  <input
+                    id="bnr-order"
+                    type="number"
+                    min={1}
+                    max={100}
+                    value={form.displayOrder}
+                    onChange={(e) =>
+                      setForm((p) => ({
+                        ...p,
+                        displayOrder: Math.max(1, Math.min(100, Number(e.target.value) || 1)),
+                      }))
+                    }
+                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs tabular-nums text-slate-900 focus:outline-none focus:border-[#2563EB]"
+                  />
                 </div>
 
-                {/* Publish Validation Checklist */}
-                {publishReadinessIssues.length > 0 && (
-                  <div className="rounded-lg border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-900 space-y-1">
-                    <p className="font-semibold">Before publishing live:</p>
-                    <ul className="list-disc pl-4 space-y-0.5">
-                      {publishReadinessIssues.map((msg) => (
-                        <li key={msg}>{msg}</li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
+                <div>
+                  <label htmlFor="bnr-label" className="block text-xs font-medium text-slate-700 mb-1">
+                    Internal Label (Admin Only)
+                  </label>
+                  <input
+                    id="bnr-label"
+                    type="text"
+                    maxLength={140}
+                    value={form.title || ''}
+                    onChange={(e) => setForm((p) => ({ ...p, title: e.target.value }))}
+                    placeholder="Optional name (never shown publicly)"
+                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-[#2563EB]"
+                  />
+                </div>
               </div>
+
+              <label className="inline-flex items-center gap-2.5 cursor-pointer select-none pt-1">
+                <input
+                  type="checkbox"
+                  checked={form.isActive}
+                  onChange={(e) => setForm((p) => ({ ...p, isActive: e.target.checked }))}
+                  className="w-4 h-4 rounded border-slate-300 accent-[#2563EB]"
+                />
+                <span className="text-sm font-medium text-slate-800">
+                  Enabled on Homepage (uncheck to keep hidden)
+                </span>
+              </label>
             </div>
+
+            {/* Publish Validation Notice */}
+            {publishReadinessIssues.length > 0 && (
+              <div className="rounded-lg border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-900">
+                {publishReadinessIssues.join(' ')}
+              </div>
+            )}
 
             {/* Editor Action Bar */}
             <div className="pt-5 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3">
@@ -896,7 +970,12 @@ export function AdminBannerManagerPanel({
               <div className="flex flex-wrap items-center gap-3">
                 <button
                   type="button"
-                  disabled={savingAction !== null || uploadingDesktop || uploadingMobile}
+                  disabled={
+                    savingAction !== null ||
+                    uploadingDesktop ||
+                    uploadingMobile ||
+                    (!form.desktopImageUrl.trim() && !form.mobileImageUrl.trim())
+                  }
                   onClick={() => void handleSave('draft')}
                   className="px-5 py-2.5 rounded-lg text-sm font-semibold border border-[#2563EB] text-[#2563EB] bg-white hover:bg-blue-50 disabled:opacity-50 transition-colors cursor-pointer"
                 >
@@ -914,7 +993,7 @@ export function AdminBannerManagerPanel({
                   className="inline-flex items-center gap-2 px-6 py-2.5 rounded-lg text-sm font-semibold text-white bg-[#E63946] hover:bg-[#D12C39] disabled:opacity-50 transition-colors cursor-pointer"
                 >
                   <Send className="w-4 h-4" />
-                  <span>{savingAction === 'published' ? 'Publishing...' : 'Publish Changes'}</span>
+                  <span>{savingAction === 'published' ? 'Publishing...' : 'Publish Banner'}</span>
                 </button>
               </div>
             </div>
@@ -925,27 +1004,27 @@ export function AdminBannerManagerPanel({
       {/* BANNER LIST VIEW */}
       <div className="rounded-xl border border-slate-200 bg-white overflow-hidden">
         <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between gap-4">
-          <h3 className="text-base font-bold text-slate-900">All Homepage Banners</h3>
+          <h3 className="text-base font-bold text-slate-900">Uploaded Homepage Banners</h3>
           <span className="text-xs text-slate-500">
-            Ordered top to bottom on the homepage
+            Multiple published banners automatically form a lightweight carousel
           </span>
         </div>
 
         {banners.length === 0 ? (
           <div className="p-10 text-center space-y-3">
             <ImageIcon className="w-9 h-9 text-[#2563EB] mx-auto" strokeWidth={1.6} />
-            <h4 className="text-base font-semibold text-slate-900">No Custom Banners Added Yet</h4>
+            <h4 className="text-base font-semibold text-slate-900">No Banner Images Uploaded Yet</h4>
             <p className="text-sm text-slate-600 max-w-md mx-auto">
-              Right now the homepage displays the clean default RIKZEN hero section. Add a banner to
-              manage custom imagery, messaging, and slides live from Firebase.
+              Upload your first banner image to showcase it full-width at the top of the RIKZEN
+              homepage with zero text overlays.
             </p>
             <button
               type="button"
               onClick={openNewBannerEditor}
               className="mt-2 inline-flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-semibold text-white bg-[#E63946] hover:bg-[#D12C39] transition-colors cursor-pointer"
             >
-              <Plus className="w-4 h-4" />
-              <span>Create First Banner</span>
+              <Upload className="w-4 h-4" />
+              <span>Upload First Banner</span>
             </button>
           </div>
         ) : (
@@ -953,21 +1032,38 @@ export function AdminBannerManagerPanel({
             {banners.map((banner, index) => {
               const isPublished = banner.publicationStatus === 'published';
               const isConfirmingDelete = confirmDeleteId === banner.id;
+              const label = banner.title?.trim() || `Banner #${index + 1}`;
+              const dimText =
+                banner.desktopWidth && banner.desktopHeight
+                  ? `${banner.desktopWidth} × ${banner.desktopHeight} px`
+                  : 'Auto size';
+              const ratioText =
+                banner.desktopWidth && banner.desktopHeight
+                  ? formatAspectRatio(banner.desktopWidth, banner.desktopHeight)
+                  : null;
+              const sizeText =
+                banner.desktopFileSize && banner.desktopFileSize > 0
+                  ? formatFileSize(banner.desktopFileSize)
+                  : null;
+              const fmtText =
+                banner.desktopFormat ||
+                (banner.desktopImageUrl
+                  ? detectFormatFromMimeOrName('', banner.desktopImageUrl)
+                  : '');
 
               return (
                 <div
                   key={banner.id}
                   className="p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-5 hover:bg-slate-50/60 transition-colors"
                 >
-                  {/* Left: Order + Thumbnail + Info */}
+                  {/* Left: Reorder + Thumbnail + Detected Image Specs */}
                   <div className="flex items-start gap-4 min-w-0">
-                    {/* Reorder Controls */}
                     <div className="flex flex-col items-center gap-1 shrink-0 pt-1">
                       <button
                         type="button"
                         disabled={index === 0 || savingAction !== null}
                         onClick={() => void handleMove(index, -1)}
-                        aria-label={`Move ${banner.title} up`}
+                        aria-label={`Move ${label} up`}
                         className="p-1 rounded border border-slate-200 bg-white text-slate-600 hover:border-[#2563EB] hover:text-[#2563EB] disabled:opacity-30 cursor-pointer"
                       >
                         <ArrowUp className="w-3.5 h-3.5" />
@@ -979,24 +1075,23 @@ export function AdminBannerManagerPanel({
                         type="button"
                         disabled={index === banners.length - 1 || savingAction !== null}
                         onClick={() => void handleMove(index, 1)}
-                        aria-label={`Move ${banner.title} down`}
+                        aria-label={`Move ${label} down`}
                         className="p-1 rounded border border-slate-200 bg-white text-slate-600 hover:border-[#2563EB] hover:text-[#2563EB] disabled:opacity-30 cursor-pointer"
                       >
                         <ArrowDown className="w-3.5 h-3.5" />
                       </button>
                     </div>
 
-                    {/* Thumbnail */}
-                    <div className="w-32 sm:w-40 h-20 sm:h-24 rounded-lg overflow-hidden border border-slate-200 bg-slate-900 shrink-0">
+                    {/* Clean Thumbnail */}
+                    <div className="w-36 sm:w-44 h-20 sm:h-24 rounded-lg overflow-hidden border border-slate-200 bg-slate-100 shrink-0 flex items-center justify-center">
                       <ResilientImage
                         src={banner.desktopImageUrl}
-                        alt={banner.title}
-                        fallbackTitle={banner.title || 'Banner'}
-                        className="w-full h-full object-cover"
+                        alt={label}
+                        className="w-full h-full object-contain"
                       />
                     </div>
 
-                    {/* Details */}
+                    {/* Status & Auto-Detected Metadata */}
                     <div className="min-w-0 space-y-1.5">
                       <div className="flex flex-wrap items-center gap-2">
                         <span
@@ -1015,28 +1110,26 @@ export function AdminBannerManagerPanel({
                               : 'bg-slate-100 text-slate-500 border border-slate-200'
                           }`}
                         >
-                          {banner.isActive ? 'Active' : 'Inactive'}
+                          {banner.isActive ? 'Enabled' : 'Disabled'}
                         </span>
                         {banner.mobileImageUrl && (
-                          <span className="text-[11px] font-medium text-slate-500">
-                            · Mobile image set
+                          <span className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-600">
+                            <Smartphone className="w-3 h-3 text-[#E63946]" />
+                            Mobile image
                           </span>
                         )}
                       </div>
 
                       <h4 className="text-sm sm:text-base font-bold text-slate-900 truncate">
-                        {banner.title || 'Untitled Banner'}
+                        {label}
                       </h4>
 
-                      {banner.description && (
-                        <p className="text-xs text-slate-600 line-clamp-1">{banner.description}</p>
-                      )}
-
-                      <p className="text-xs text-slate-500">
-                        Align: <span className="capitalize">{banner.textAlignment}</span> · Overlay:{' '}
-                        <span className="tabular-nums">{banner.overlayOpacity}%</span>
-                        {banner.buttonText ? ` · CTA: "${banner.buttonText}"` : ''}
-                      </p>
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600 tabular-nums">
+                        <span>{dimText}</span>
+                        {ratioText && <span>· {ratioText}</span>}
+                        {sizeText && <span>· {sizeText}</span>}
+                        {fmtText && <span className="font-semibold text-[#2563EB]">· {fmtText}</span>}
+                      </div>
                     </div>
                   </div>
 
@@ -1060,7 +1153,7 @@ export function AdminBannerManagerPanel({
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:border-[#2563EB] hover:text-[#2563EB] cursor-pointer"
                     >
                       <Pencil className="w-3.5 h-3.5" />
-                      <span>Edit</span>
+                      <span>Replace / Edit</span>
                     </button>
 
                     {!isPublished && (
@@ -1084,12 +1177,12 @@ export function AdminBannerManagerPanel({
                       {banner.isActive ? (
                         <>
                           <EyeOff className="w-3.5 h-3.5" />
-                          <span>Deactivate</span>
+                          <span>Disable</span>
                         </>
                       ) : (
                         <>
                           <Eye className="w-3.5 h-3.5" />
-                          <span>Activate</span>
+                          <span>Enable</span>
                         </>
                       )}
                     </button>
@@ -1129,7 +1222,7 @@ export function AdminBannerManagerPanel({
                       <button
                         type="button"
                         onClick={() => setConfirmDeleteId(banner.id)}
-                        aria-label={`Delete ${banner.title}`}
+                        aria-label={`Delete ${label}`}
                         className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-600 hover:border-red-300 hover:text-[#E63946] cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -1144,12 +1237,12 @@ export function AdminBannerManagerPanel({
         )}
       </div>
 
-      {/* LIVE PREVIEW MODAL */}
+      {/* LIVE IMAGE-ONLY PREVIEW MODAL */}
       {modalPreviewBanner && (
         <div
           role="dialog"
           aria-modal="true"
-          aria-label={`Preview ${modalPreviewBanner.title}`}
+          aria-label={`Preview ${modalPreviewBanner.title || 'Banner'}`}
           className="fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-xs flex items-center justify-center p-4 sm:p-6"
           onClick={() => setModalPreviewBanner(null)}
         >
@@ -1160,11 +1253,17 @@ export function AdminBannerManagerPanel({
             <div className="px-5 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h3 className="text-sm font-bold text-slate-900">
-                  Preview: {modalPreviewBanner.title}
+                  Preview: {modalPreviewBanner.title || 'Image-Only Banner'}
                 </h3>
                 <p className="text-xs text-slate-500">
-                  Status: {modalPreviewBanner.publicationStatus} ·{' '}
-                  {modalPreviewBanner.isActive ? 'Active' : 'Inactive'}
+                  {modalPreviewBanner.desktopWidth && modalPreviewBanner.desktopHeight
+                    ? `${modalPreviewBanner.desktopWidth} × ${modalPreviewBanner.desktopHeight} px · `
+                    : ''}
+                  {modalPreviewBanner.desktopFileSize
+                    ? `${formatFileSize(modalPreviewBanner.desktopFileSize)} · `
+                    : ''}
+                  {modalPreviewBanner.publicationStatus} ·{' '}
+                  {modalPreviewBanner.isActive ? 'Enabled' : 'Disabled'}
                 </p>
               </div>
 
@@ -1181,6 +1280,18 @@ export function AdminBannerManagerPanel({
                   >
                     <Monitor className="w-3.5 h-3.5" />
                     <span>Desktop</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setModalPreviewMode('tablet')}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-medium cursor-pointer ${
+                      modalPreviewMode === 'tablet'
+                        ? 'bg-white text-[#2563EB]'
+                        : 'text-slate-600'
+                    }`}
+                  >
+                    <Tablet className="w-3.5 h-3.5" />
+                    <span>Tablet</span>
                   </button>
                   <button
                     type="button"
@@ -1209,15 +1320,18 @@ export function AdminBannerManagerPanel({
 
             <div className="p-4 sm:p-6 bg-slate-100 flex justify-center">
               <div
-                className={`rounded-xl overflow-hidden border border-slate-300/70 shadow-sm ${
-                  modalPreviewMode === 'mobile' ? 'w-full max-w-[380px]' : 'w-full'
+                className={`rounded-lg overflow-hidden border border-slate-300/70 shadow-sm bg-white ${
+                  modalPreviewMode === 'mobile'
+                    ? 'w-full max-w-[375px]'
+                    : modalPreviewMode === 'tablet'
+                      ? 'w-full max-w-[720px]'
+                      : 'w-full'
                 }`}
               >
                 <HomepageBannerCarousel
                   banners={[modalPreviewBanner]}
                   previewMode={modalPreviewMode}
                   autoPlay={false}
-                  disableLinks
                 />
               </div>
             </div>

@@ -212,6 +212,7 @@ export interface AiKnowledgeItem {
 export type BannerTextAlignment = 'left' | 'center' | 'right';
 export type BannerImagePosition = 'center' | 'top' | 'bottom' | 'left' | 'right';
 export type BannerPublicationStatus = 'draft' | 'published';
+export type BannerObjectFit = 'contain' | 'cover';
 
 export interface HomepageBannerSnapshot {
   title: string;
@@ -219,6 +220,15 @@ export interface HomepageBannerSnapshot {
   description: string;
   desktopImageUrl: string;
   mobileImageUrl: string;
+  desktopWidth?: number;
+  desktopHeight?: number;
+  desktopFileSize?: number;
+  desktopFormat?: string;
+  mobileWidth?: number;
+  mobileHeight?: number;
+  mobileFileSize?: number;
+  mobileFormat?: string;
+  objectFit?: BannerObjectFit;
   buttonText: string;
   buttonUrl: string;
   textAlignment: BannerTextAlignment;
@@ -234,6 +244,15 @@ export interface HomepageBannerItem {
   description: string;
   desktopImageUrl: string;
   mobileImageUrl: string;
+  desktopWidth?: number;
+  desktopHeight?: number;
+  desktopFileSize?: number;
+  desktopFormat?: string;
+  mobileWidth?: number;
+  mobileHeight?: number;
+  mobileFileSize?: number;
+  mobileFormat?: string;
+  objectFit?: BannerObjectFit;
   buttonText: string;
   buttonUrl: string;
   textAlignment: BannerTextAlignment;
