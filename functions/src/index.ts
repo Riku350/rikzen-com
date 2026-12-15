@@ -5,59 +5,49 @@ import { onDocumentCreated } from 'firebase-functions/v2/firestore';
 admin.initializeApp();
 
 const db = admin.firestore();
-const BOOTSTRAPPED_SUPER_ADMINS = new Set([
-  'rikudatabackup@gmail.com',
-  'godrikuop@gmail.com',
-]);
+const AUTHORIZED_ADMIN_EMAIL = 'godrikuop@gmail.com';
 
-function assertSuperAdmin(auth: { uid: string; token: admin.auth.DecodedIdToken } | undefined): void {
-  if (!auth || !auth.token.email_verified) {
+function assertAuthorizedAdmin(auth: { uid: string; token: admin.auth.DecodedIdToken } | undefined): void {
+  if (!auth || auth.token.email_verified !== true) {
     throw new HttpsError('unauthenticated', 'A verified authenticated session is required.');
   }
-  const email = (auth.token.email || '').toLowerCase();
-  const isSuper =
-    auth.token.role === 'super_admin' ||
-    BOOTSTRAPPED_SUPER_ADMINS.has(email);
-
-  if (!isSuper) {
-    throw new HttpsError('permission-denied', 'Only super admins may modify admin custom claims.');
+  const email = (auth.token.email || '').trim().toLowerCase();
+  if (email !== AUTHORIZED_ADMIN_EMAIL) {
+    throw new HttpsError(
+      'permission-denied',
+      'Access Denied. Only the authorized RIKZEN administrator may run this action.',
+    );
   }
 }
 
 /**
- * Trusted server-side Cloud Function to grant Firebase Auth custom claims
- * ({ admin: true, role: 'admin' | 'super_admin' }) and mirror the entry in /admins/{uid}.
- * Never grant admin privileges from a frontend role or user-editable document.
+ * Trusted server-side Cloud Function to assign the admin custom claim ({ admin: true })
+ * EXCLUSIVELY to the verified godrikuop@gmail.com account.
+ * Rejects all other accounts.
  */
 export const setAdminClaim = onCall({ enforceAppCheck: true }, async (request) => {
-  assertSuperAdmin(request.auth);
+  assertAuthorizedAdmin(request.auth);
 
-  const targetUid = String(request.data?.uid || '').trim();
-  const role = request.data?.role === 'super_admin' ? 'super_admin' : 'admin';
-
+  const targetUid = String(request.data?.uid || request.auth!.uid).trim();
   if (!targetUid || targetUid.length > 128) {
     throw new HttpsError('invalid-argument', 'A valid Firebase user UID is required.');
   }
 
   const userRecord = await admin.auth().getUser(targetUid);
-  if (!userRecord.email || !userRecord.emailVerified) {
-    throw new HttpsError('failed-precondition', 'Target user must have a verified email address.');
+  const targetEmail = (userRecord.email || '').trim().toLowerCase();
+  if (!userRecord.emailVerified || targetEmail !== AUTHORIZED_ADMIN_EMAIL) {
+    throw new HttpsError(
+      'permission-denied',
+      'Admin privileges can only be assigned to the verified authorized administrator account.',
+    );
   }
 
   await admin.auth().setCustomUserClaims(targetUid, {
     admin: true,
-    role,
+    role: 'super_admin',
   });
 
-  await db.collection('admins').doc(targetUid).set({
-    uid: targetUid,
-    email: userRecord.email.toLowerCase(),
-    role,
-    addedBy: request.auth!.uid,
-    createdAt: admin.firestore.FieldValue.serverTimestamp(),
-  });
-
-  return { ok: true, uid: targetUid, role };
+  return { ok: true, uid: targetUid, admin: true };
 });
 
 /**
@@ -65,7 +55,7 @@ export const setAdminClaim = onCall({ enforceAppCheck: true }, async (request) =
  * and remove the user from /admins/{uid}.
  */
 export const revokeAdminClaim = onCall({ enforceAppCheck: true }, async (request) => {
-  assertSuperAdmin(request.auth);
+  assertAuthorizedAdmin(request.auth);
 
   const targetUid = String(request.data?.uid || '').trim();
   if (!targetUid || targetUid === request.auth!.uid) {

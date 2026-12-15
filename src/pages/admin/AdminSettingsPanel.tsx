@@ -1,12 +1,12 @@
 import { useState, type ChangeEvent, type FormEvent } from 'react';
-import { Save, Shield, Trash2, Upload, UserPlus } from 'lucide-react';
+import { Lock, Save, Shield, Trash2, Upload } from 'lucide-react';
 import {
-  addAdminRole,
   removeAdminRole,
   saveSocialLinksAdmin,
   saveWebsiteSettingsAdmin,
 } from '../../lib/firestoreService';
-import { isSafeSocialUrl, PATTERNS } from '../../lib/validation';
+import { AUTHORIZED_ADMIN_EMAIL, formatAdminFriendlyError } from '../../lib/adminAuth';
+import { isSafeSocialUrl } from '../../lib/validation';
 import { uploadMediaFile } from '../../lib/storageService';
 import { SocialPlatformIcon } from '../../components/SocialBrandIcons';
 import type { AdminRoleItem, SocialLinkItem, WebsiteSettings } from '../../types/rikzen';
@@ -28,9 +28,6 @@ export function AdminSettingsPanel({
 }: Props) {
   const [settings, setSettings] = useState<WebsiteSettings>(initialSettings);
   const [socials, setSocials] = useState<SocialLinkItem[]>(initialSocials);
-  const [newAdminUid, setNewAdminUid] = useState('');
-  const [newAdminEmail, setNewAdminEmail] = useState('');
-  const [newAdminRole, setNewAdminRole] = useState<'admin' | 'super_admin'>('admin');
   const [uploadingLogo, setUploadingLogo] = useState(false);
   const [saving, setSaving] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
@@ -46,7 +43,7 @@ export function AdminSettingsPanel({
       setSettings((prev) => ({ ...prev, logoUrl: res.url }));
       setStatusMsg('Logo uploaded. Click "Save Website & SEO Settings" to publish.');
     } catch (err) {
-      setStatusMsg(err instanceof Error ? err.message : 'Logo upload failed.');
+      setStatusMsg(formatAdminFriendlyError(err, 'Logo upload failed.'));
     } finally {
       setUploadingLogo(false);
     }
@@ -61,7 +58,7 @@ export function AdminSettingsPanel({
       await onRefresh();
       setStatusMsg('Website branding, homepage content, and SEO metadata saved.');
     } catch (err) {
-      setStatusMsg(err instanceof Error ? err.message : 'Failed to save settings.');
+      setStatusMsg(formatAdminFriendlyError(err, 'Failed to save website settings.'));
     } finally {
       setSaving(false);
     }
@@ -82,32 +79,7 @@ export function AdminSettingsPanel({
       await onRefresh();
       setStatusMsg('Official social media links updated.');
     } catch (err) {
-      setStatusMsg(err instanceof Error ? err.message : 'Failed to save social links.');
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const handleAddAdmin = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!PATTERNS.DOC_ID.test(newAdminUid.trim())) {
-      setStatusMsg('Enter a valid Firebase Auth UID (letters, digits, hyphens, underscores).');
-      return;
-    }
-    if (!PATTERNS.EMAIL.test(newAdminEmail.trim())) {
-      setStatusMsg('Enter a valid verified Google email address.');
-      return;
-    }
-    setSaving(true);
-    setStatusMsg(null);
-    try {
-      await addAdminRole(newAdminUid, newAdminEmail, newAdminRole, currentAdminEmail);
-      setNewAdminUid('');
-      setNewAdminEmail('');
-      await onRefresh();
-      setStatusMsg('Authorized administrator added.');
-    } catch (err) {
-      setStatusMsg(err instanceof Error ? err.message : 'Failed to add administrator.');
+      setStatusMsg(formatAdminFriendlyError(err, 'Failed to save social links.'));
     } finally {
       setSaving(false);
     }
@@ -115,11 +87,13 @@ export function AdminSettingsPanel({
 
   const handleRemoveAdmin = async (uid: string) => {
     setSaving(true);
+    setStatusMsg(null);
     try {
       await removeAdminRole(uid);
       await onRefresh();
+      setStatusMsg('Legacy delegated admin record removed.');
     } catch (err) {
-      setStatusMsg(err instanceof Error ? err.message : 'Failed to remove administrator.');
+      setStatusMsg(formatAdminFriendlyError(err, 'Failed to remove legacy admin entry.'));
     } finally {
       setSaving(false);
     }
@@ -390,56 +364,37 @@ export function AdminSettingsPanel({
         </div>
       </form>
 
-      {/* 3. Admin Role Access Control */}
+      {/* 3. Strict Single-Admin Access Security */}
       <div className="rounded-xl border border-slate-200 bg-white p-6 space-y-5">
         <div className="flex items-start gap-3">
-          <Shield className="w-5 h-5 text-blue-600 shrink-0 mt-0.5" />
+          <Shield className="w-5 h-5 text-[#2563EB] shrink-0 mt-0.5" />
           <div>
-            <h2 className="text-lg font-bold text-slate-900">Authorized Administrators</h2>
+            <h2 className="text-lg font-bold text-slate-900">Strict Single-Admin Security</h2>
             <p className="text-xs text-slate-500">
-              Public visitors can never create admin accounts. Only existing verified
-              administrators can grant or revoke delegated admin access.
+              RIKZEN Admin Panel access is locked server-side in Firestore and Storage Security Rules
+              to a single verified Google administrator account. Additional admin accounts cannot be added.
             </p>
           </div>
         </div>
 
-        <form onSubmit={handleAddAdmin} className="grid grid-cols-1 md:grid-cols-12 gap-3">
-          <input
-            type="text"
-            required
-            value={newAdminUid}
-            onChange={(e) => setNewAdminUid(e.target.value)}
-            placeholder="Firebase Auth UID"
-            className="md:col-span-4 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900"
-          />
-          <input
-            type="email"
-            required
-            value={newAdminEmail}
-            onChange={(e) => setNewAdminEmail(e.target.value)}
-            placeholder="Verified Google Email"
-            className="md:col-span-4 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900"
-          />
-          <select
-            value={newAdminRole}
-            onChange={(e) => setNewAdminRole(e.target.value as 'admin' | 'super_admin')}
-            className="md:col-span-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900"
-          >
-            <option value="admin">Admin</option>
-            <option value="super_admin">Super Admin</option>
-          </select>
-          <button
-            type="submit"
-            disabled={saving}
-            className="md:col-span-2 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium text-white bg-blue-600 hover:bg-blue-700 cursor-pointer"
-          >
-            <UserPlus className="w-3.5 h-3.5" />
-            <span>Add</span>
-          </button>
-        </form>
+        <div className="rounded-lg border border-blue-200 bg-blue-50/60 p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div className="flex items-center gap-2.5">
+            <Lock className="w-4 h-4 text-[#2563EB] shrink-0" />
+            <div>
+              <p className="font-semibold text-slate-900">Sole Authorized Administrator</p>
+              <p className="text-slate-600">
+                {AUTHORIZED_ADMIN_EMAIL} (active session: {currentAdminEmail || AUTHORIZED_ADMIN_EMAIL})
+              </p>
+            </div>
+          </div>
+          <span className="font-semibold text-emerald-700">Verified &amp; Enforced Server-Side</span>
+        </div>
 
         {admins.length > 0 && (
           <div className="divide-y divide-slate-100 border-t border-slate-100 pt-2">
+            <p className="pb-2 text-xs font-medium text-slate-500">
+              Legacy /admins records (inactive — ignored by security rules):
+            </p>
             {admins.map((adm) => (
               <div key={adm.id} className="py-3 flex items-center justify-between gap-4 text-xs">
                 <div>
@@ -450,11 +405,12 @@ export function AdminSettingsPanel({
                 </div>
                 <button
                   type="button"
+                  disabled={saving}
                   onClick={() => void handleRemoveAdmin(adm.uid)}
-                  className="inline-flex items-center gap-1 text-red-600 hover:underline cursor-pointer"
+                  className="inline-flex items-center gap-1 text-[#E63946] hover:underline disabled:opacity-50 cursor-pointer"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
-                  Revoke
+                  Remove Legacy Record
                 </button>
               </div>
             ))}

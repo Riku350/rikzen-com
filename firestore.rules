@@ -38,32 +38,16 @@ service cloud.firestore {
         id.matches('^[a-zA-Z0-9._-]+$');
     }
 
-    // Bootstrapped founder/owner verified accounts (read-only allowlist)
-    function isBootstrappedAdmin() {
+    // Centralized strict single-admin authorization:
+    // ONLY verified godrikuop@gmail.com (case-insensitive) has admin access.
+    function isAuthorizedAdminEmail() {
       return isVerifiedUser() &&
-        request.auth.token.email in [
-          'rikudatabackup@gmail.com',
-          'godrikuop@gmail.com'
-        ];
-    }
-
-    // Trusted server-set Firebase Auth custom claims (set via Cloud Functions/Admin SDK)
-    function hasAdminClaim() {
-      return isVerifiedUser() &&
-        (
-          request.auth.token.admin == true ||
-          request.auth.token.role in ['admin', 'super_admin']
-        );
-    }
-
-    // Locked /admins/{uid} collection (never user-editable)
-    function isListedAdmin() {
-      return isVerifiedUser() &&
-        exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+        request.auth.token.email is string &&
+        request.auth.token.email.lower() == 'godrikuop@gmail.com';
     }
 
     function isAdmin() {
-      return hasAdminClaim() || isBootstrappedAdmin() || isListedAdmin();
+      return isAuthorizedAdminEmail();
     }
 
     // Common validators synced with firebase-blueprint.json & src/lib/validation.ts
@@ -90,32 +74,34 @@ service cloud.firestore {
 
     function validSafeUrl(val) {
       return val is string &&
-        val.size() <= 1000 &&
+        val.size() <= 2048 &&
         (
           val == '' ||
           val.matches('^https://.*') ||
           val.matches('^http://.*') ||
           val.matches('^mailto:.*') ||
-          val.matches('^/uploads/[a-zA-Z0-9._-]+$') ||
-          val.matches('^/assets/[a-zA-Z0-9._/-]+$')
+          val.matches('^/uploads/[a-zA-Z0-9._/-]+$') ||
+          val.matches('^/assets/[a-zA-Z0-9._/-]+$') ||
+          val.matches('^/src/assets/[a-zA-Z0-9._/-]+$')
         );
     }
 
     function validRequiredUrl(val) {
       return val is string &&
         val.size() >= 1 &&
-        val.size() <= 1000 &&
+        val.size() <= 2048 &&
         (
           val.matches('^https://.*') ||
           val.matches('^http://.*') ||
-          val.matches('^/uploads/[a-zA-Z0-9._-]+$') ||
-          val.matches('^/assets/[a-zA-Z0-9._/-]+$')
+          val.matches('^/uploads/[a-zA-Z0-9._/-]+$') ||
+          val.matches('^/assets/[a-zA-Z0-9._/-]+$') ||
+          val.matches('^/src/assets/[a-zA-Z0-9._/-]+$')
         );
     }
 
     function validBannerButtonUrl(val) {
       return val is string &&
-        val.size() <= 1000 &&
+        val.size() <= 2048 &&
         (
           val == '' ||
           val.matches('^https://.*') ||
@@ -427,7 +413,7 @@ service cloud.firestore {
 
     function isValidBannerSnapshot(snap) {
       let requiredFields = [
-        'desktopImageUrl', 'mobileImageUrl', 'savedAt'
+        'desktopImageUrl', 'savedAt'
       ];
       let allowedFields = [
         'title', 'subtitle', 'description', 'desktopImageUrl', 'mobileImageUrl',
@@ -444,14 +430,14 @@ service cloud.firestore {
         (!('subtitle' in snap) || validOptionalString(snap.subtitle, 160)) &&
         (!('description' in snap) || validOptionalString(snap.description, 500)) &&
         validRequiredUrl(snap.desktopImageUrl) &&
-        validSafeUrl(snap.mobileImageUrl) &&
-        (!('desktopWidth' in snap) || (snap.desktopWidth is int && snap.desktopWidth >= 0 && snap.desktopWidth <= 10000)) &&
-        (!('desktopHeight' in snap) || (snap.desktopHeight is int && snap.desktopHeight >= 0 && snap.desktopHeight <= 10000)) &&
-        (!('desktopFileSize' in snap) || (snap.desktopFileSize is int && snap.desktopFileSize >= 0 && snap.desktopFileSize <= 20971520)) &&
+        (!('mobileImageUrl' in snap) || validSafeUrl(snap.mobileImageUrl)) &&
+        (!('desktopWidth' in snap) || (snap.desktopWidth is int && snap.desktopWidth >= 0 && snap.desktopWidth <= 20000)) &&
+        (!('desktopHeight' in snap) || (snap.desktopHeight is int && snap.desktopHeight >= 0 && snap.desktopHeight <= 20000)) &&
+        (!('desktopFileSize' in snap) || (snap.desktopFileSize is int && snap.desktopFileSize >= 0 && snap.desktopFileSize <= 52428800)) &&
         (!('desktopFormat' in snap) || validOptionalString(snap.desktopFormat, 24)) &&
-        (!('mobileWidth' in snap) || (snap.mobileWidth is int && snap.mobileWidth >= 0 && snap.mobileWidth <= 10000)) &&
-        (!('mobileHeight' in snap) || (snap.mobileHeight is int && snap.mobileHeight >= 0 && snap.mobileHeight <= 10000)) &&
-        (!('mobileFileSize' in snap) || (snap.mobileFileSize is int && snap.mobileFileSize >= 0 && snap.mobileFileSize <= 20971520)) &&
+        (!('mobileWidth' in snap) || (snap.mobileWidth is int && snap.mobileWidth >= 0 && snap.mobileWidth <= 20000)) &&
+        (!('mobileHeight' in snap) || (snap.mobileHeight is int && snap.mobileHeight >= 0 && snap.mobileHeight <= 20000)) &&
+        (!('mobileFileSize' in snap) || (snap.mobileFileSize is int && snap.mobileFileSize >= 0 && snap.mobileFileSize <= 52428800)) &&
         (!('mobileFormat' in snap) || validOptionalString(snap.mobileFormat, 24)) &&
         (!('objectFit' in snap) || snap.objectFit in ['contain', 'cover']) &&
         (!('buttonText' in snap) || validOptionalString(snap.buttonText, 60)) &&
@@ -466,8 +452,8 @@ service cloud.firestore {
     function isValidHomepageBanner() {
       let d = request.resource.data;
       let requiredFields = [
-        'desktopImageUrl', 'mobileImageUrl', 'displayOrder', 'isActive',
-        'publicationStatus', 'previousPublishedVersion', 'createdAt', 'updatedAt'
+        'desktopImageUrl', 'displayOrder', 'isActive',
+        'publicationStatus', 'createdAt', 'updatedAt'
       ];
       let allowedFields = [
         'title', 'subtitle', 'description', 'desktopImageUrl', 'mobileImageUrl',
@@ -483,14 +469,14 @@ service cloud.firestore {
         (!('subtitle' in d) || validOptionalString(d.subtitle, 160)) &&
         (!('description' in d) || validOptionalString(d.description, 500)) &&
         validSafeUrl(d.desktopImageUrl) &&
-        validSafeUrl(d.mobileImageUrl) &&
-        (!('desktopWidth' in d) || (d.desktopWidth is int && d.desktopWidth >= 0 && d.desktopWidth <= 10000)) &&
-        (!('desktopHeight' in d) || (d.desktopHeight is int && d.desktopHeight >= 0 && d.desktopHeight <= 10000)) &&
-        (!('desktopFileSize' in d) || (d.desktopFileSize is int && d.desktopFileSize >= 0 && d.desktopFileSize <= 20971520)) &&
+        (!('mobileImageUrl' in d) || validSafeUrl(d.mobileImageUrl)) &&
+        (!('desktopWidth' in d) || (d.desktopWidth is int && d.desktopWidth >= 0 && d.desktopWidth <= 20000)) &&
+        (!('desktopHeight' in d) || (d.desktopHeight is int && d.desktopHeight >= 0 && d.desktopHeight <= 20000)) &&
+        (!('desktopFileSize' in d) || (d.desktopFileSize is int && d.desktopFileSize >= 0 && d.desktopFileSize <= 52428800)) &&
         (!('desktopFormat' in d) || validOptionalString(d.desktopFormat, 24)) &&
-        (!('mobileWidth' in d) || (d.mobileWidth is int && d.mobileWidth >= 0 && d.mobileWidth <= 10000)) &&
-        (!('mobileHeight' in d) || (d.mobileHeight is int && d.mobileHeight >= 0 && d.mobileHeight <= 10000)) &&
-        (!('mobileFileSize' in d) || (d.mobileFileSize is int && d.mobileFileSize >= 0 && d.mobileFileSize <= 20971520)) &&
+        (!('mobileWidth' in d) || (d.mobileWidth is int && d.mobileWidth >= 0 && d.mobileWidth <= 20000)) &&
+        (!('mobileHeight' in d) || (d.mobileHeight is int && d.mobileHeight >= 0 && d.mobileHeight <= 20000)) &&
+        (!('mobileFileSize' in d) || (d.mobileFileSize is int && d.mobileFileSize >= 0 && d.mobileFileSize <= 52428800)) &&
         (!('mobileFormat' in d) || validOptionalString(d.mobileFormat, 24)) &&
         (!('objectFit' in d) || d.objectFit in ['contain', 'cover']) &&
         (!('buttonText' in d) || validOptionalString(d.buttonText, 60)) &&
@@ -505,7 +491,7 @@ service cloud.firestore {
           d.publicationStatus == 'draft' ||
           validRequiredUrl(d.desktopImageUrl)
         ) &&
-        isValidBannerSnapshot(d.previousPublishedVersion) &&
+        (!('previousPublishedVersion' in d) || isValidBannerSnapshot(d.previousPublishedVersion)) &&
         d.createdAt is timestamp &&
         d.updatedAt is timestamp;
     }
@@ -561,22 +547,13 @@ service cloud.firestore {
       allow delete: if isValidId(uid) && isAdmin();
     }
 
-    // 2. Admins (locked registry — never user-editable)
+    // 2. Admins (strictly locked — single-admin mode enforced via verified godrikuop@gmail.com)
     match /admins/{uid} {
-      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow get: if isValidId(uid) && isAdmin();
       allow list: if isAdmin();
-      allow create: if isValidId(uid) &&
-        isAdmin() &&
-        isValidAdminRole(uid) &&
-        request.resource.data.createdAt == request.time;
-      allow update: if isValidId(uid) &&
-        isAdmin() &&
-        isValidAdminRole(uid) &&
-        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-          'email', 'role', 'addedBy', 'createdAt'
-        ]) &&
-        request.resource.data.uid == resource.data.uid;
-      allow delete: if isValidId(uid) && isAdmin() && uid != request.auth.uid;
+      allow create: if false;
+      allow update: if false;
+      allow delete: if isValidId(uid) && isAdmin();
     }
 
     // 3. Services (public catalog, admin writes)
@@ -824,12 +801,14 @@ service cloud.firestore {
       allow delete: if isValidId(entryId) && isAdmin();
     }
 
-    // 14. Homepage Banners (publicly readable ONLY when published; admin-only draft/publish/delete)
+    // 14. Homepage Banners (publicly readable ONLY when published AND active; admin-only writes)
     match /homepageBanners/{bannerId} {
       allow get: if isValidId(bannerId) && (
-        resource.data.publicationStatus == 'published' || isAdmin()
+        (resource.data.publicationStatus == 'published' && resource.data.isActive == true) ||
+        isAdmin()
       );
-      allow list: if resource.data.publicationStatus == 'published' || isAdmin();
+      allow list: if (resource.data.publicationStatus == 'published' && resource.data.isActive == true) ||
+        isAdmin();
       allow create: if isValidId(bannerId) &&
         isAdmin() &&
         isValidHomepageBanner() &&
@@ -844,9 +823,12 @@ service cloud.firestore {
           'mobileWidth', 'mobileHeight', 'mobileFileSize', 'mobileFormat',
           'objectFit', 'buttonText', 'buttonUrl', 'textAlignment', 'imagePosition',
           'overlayOpacity', 'displayOrder', 'isActive', 'publicationStatus',
-          'previousPublishedVersion', 'updatedAt'
+          'previousPublishedVersion', 'createdAt', 'updatedAt'
         ]) &&
-        request.resource.data.createdAt == resource.data.createdAt &&
+        (
+          ('createdAt' in resource.data && request.resource.data.createdAt == resource.data.createdAt) ||
+          (!('createdAt' in resource.data) && request.resource.data.createdAt == request.time)
+        ) &&
         request.resource.data.updatedAt == request.time;
       allow delete: if isValidId(bannerId) && isAdmin();
     }

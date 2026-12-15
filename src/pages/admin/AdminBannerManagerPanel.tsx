@@ -31,6 +31,7 @@ import {
   type HomepageBannerInput,
 } from '../../lib/firestoreService';
 import { uploadMediaFile } from '../../lib/storageService';
+import { formatAdminFriendlyError } from '../../lib/adminAuth';
 import {
   BANNER_RECOMMENDATIONS,
   detectFormatFromMimeOrName,
@@ -266,7 +267,12 @@ export function AdminBannerManagerPanel({
         } px · ${formatFileSize(detected.fileSize)} · ${detected.format}).`,
       );
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Banner image upload failed.');
+      setError(
+        formatAdminFriendlyError(
+          err,
+          'Banner image upload failed. Please check your permissions or try again.',
+        ),
+      );
     } finally {
       if (variant === 'desktop') {
         setUploadingDesktop(false);
@@ -328,7 +334,12 @@ export function AdminBannerManagerPanel({
           : 'Banner saved as draft. Only published enabled banners appear on the homepage.',
       );
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to save banner.');
+      setError(
+        formatAdminFriendlyError(
+          err,
+          'Banner update failed. Please check your permissions or try again.',
+        ),
+      );
     } finally {
       setSavingAction(null);
     }
@@ -351,7 +362,12 @@ export function AdminBannerManagerPanel({
       await onRefresh();
       setNotice('Banner published live to the homepage.');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to publish banner.');
+      setError(
+        formatAdminFriendlyError(
+          err,
+          'Banner publish failed. Please check your permissions or try again.',
+        ),
+      );
     } finally {
       setSavingAction(null);
     }
@@ -370,7 +386,12 @@ export function AdminBannerManagerPanel({
       }
       setNotice('Banner reverted to its previous published image version.');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to revert banner.');
+      setError(
+        formatAdminFriendlyError(
+          err,
+          'Banner revert failed. Please check your permissions or try again.',
+        ),
+      );
     } finally {
       setSavingAction(null);
     }
@@ -389,7 +410,12 @@ export function AdminBannerManagerPanel({
           : 'Banner disabled and hidden from the public homepage.',
       );
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to update banner status.');
+      setError(
+        formatAdminFriendlyError(
+          err,
+          'Banner status update failed. Please check your permissions or try again.',
+        ),
+      );
     } finally {
       setSavingAction(null);
     }
@@ -411,7 +437,12 @@ export function AdminBannerManagerPanel({
       await onRefresh();
       setNotice('Banner display order updated.');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to reorder banners.');
+      setError(
+        formatAdminFriendlyError(
+          err,
+          'Banner reorder failed. Please check your permissions or try again.',
+        ),
+      );
     } finally {
       setSavingAction(null);
     }
@@ -427,7 +458,12 @@ export function AdminBannerManagerPanel({
       await onRefresh();
       setNotice('Banner deleted.');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to delete banner.');
+      setError(
+        formatAdminFriendlyError(
+          err,
+          'Banner deletion failed. Please check your permissions or try again.',
+        ),
+      );
     } finally {
       setSavingAction(null);
     }

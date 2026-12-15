@@ -15,7 +15,7 @@ export const LIMITS = {
   REVIEW_TEXT_MAX: 1500,
   TITLE_MAX: 160,
   SLUG_MAX: 120,
-  URL_MAX: 1000,
+  URL_MAX: 2048,
   SOCIAL_URL_MAX: 1000,
   NOTES_MAX: 2000,
   STATUS_NOTE_MAX: 500,
@@ -40,7 +40,12 @@ export function sanitizeText(value: string, maxLength: number): string {
 export function isSafeHttpUrl(url: string): boolean {
   if (!url) return true;
   const trimmed = url.trim();
-  if (trimmed.startsWith('/uploads/') || trimmed.startsWith('/src/assets/images/')) {
+  if (trimmed.length > LIMITS.URL_MAX) return false;
+  if (
+    /^\/uploads\/[a-zA-Z0-9._/-]+$/.test(trimmed) ||
+    /^\/assets\/[a-zA-Z0-9._/-]+$/.test(trimmed) ||
+    /^\/src\/assets\/[a-zA-Z0-9._/-]+$/.test(trimmed)
+  ) {
     return true;
   }
   try {

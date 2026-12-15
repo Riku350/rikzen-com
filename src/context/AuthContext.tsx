@@ -12,10 +12,7 @@ import {
   signInWithGoogle,
 } from '../lib/firebase';
 
-const BOOTSTRAPPED_ADMIN_EMAILS = new Set([
-  'rikudatabackup@gmail.com',
-  'godrikuop@gmail.com',
-]);
+import { isAuthorizedAdminUser } from '../lib/adminAuth';
 
 interface AuthContextValue {
   user: User | null;
@@ -54,35 +51,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     setAdminChecking(true);
     try {
-      // 1. Check trusted Firebase Auth custom claims first (set by server/Cloud Function)
-      const tokenResult = await nextUser.getIdTokenResult(forceTokenRefresh);
-      const claimRole = tokenResult.claims.role;
-      let authorized =
-        tokenResult.claims.admin === true ||
-        claimRole === 'admin' ||
-        claimRole === 'super_admin';
-      let resolvedRole: 'super_admin' | 'admin' | null =
-        claimRole === 'super_admin' ? 'super_admin' : authorized ? 'admin' : null;
+      // Refresh ID token when explicitly requested to keep Firebase Auth claims & email_verified current
+      await nextUser.getIdTokenResult(forceTokenRefresh);
 
-      // 2. Bootstrapped verified founder/owner accounts
-      const emailLower = (nextUser.email || '').toLowerCase();
-      if (!authorized && BOOTSTRAPPED_ADMIN_EMAILS.has(emailLower)) {
-        authorized = true;
-        resolvedRole = 'super_admin';
-      }
-
-      // 3. Locked /admins/{uid} collection (never user-editable; managed only by admins/Cloud Functions)
-      if (!authorized) {
-        const adminDoc = await getDoc(doc(db, 'admins', nextUser.uid));
-        if (adminDoc.exists()) {
-          authorized = true;
-          const docRole = adminDoc.data()?.role;
-          resolvedRole = docRole === 'super_admin' ? 'super_admin' : 'admin';
-        }
-      }
-
+      // Strict single-admin authorization: ONLY verified godrikuop@gmail.com
+      const authorized = isAuthorizedAdminUser(nextUser);
       setIsAdmin(authorized);
-      setAdminRole(resolvedRole);
+      setAdminRole(authorized ? 'super_admin' : null);
 
       // Sync private user document in /users/{uid} strictly without role/admin fields
       try {

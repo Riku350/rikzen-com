@@ -8,22 +8,19 @@ service firebase.storage {
         request.auth.token.email_verified == true;
     }
 
+    // Centralized strict single-admin authorization:
+    // ONLY verified godrikuop@gmail.com (case-insensitive) has admin upload/delete access.
     function isAdmin() {
       return isVerifiedUser() &&
-        (
-          request.auth.token.admin == true ||
-          request.auth.token.role in ['admin', 'super_admin'] ||
-          request.auth.token.email in [
-            'rikudatabackup@gmail.com',
-            'godrikuop@gmail.com'
-          ]
-        );
+        request.auth.token.email is string &&
+        request.auth.token.email.lower() == 'godrikuop@gmail.com';
     }
 
     function isValidImage() {
       return request.resource != null &&
         request.resource.size > 0 &&
         request.resource.size <= 8 * 1024 * 1024 &&
+        request.resource.contentType != null &&
         request.resource.contentType.matches('^image/(png|jpeg|webp|gif)$');
     }
 
@@ -31,6 +28,7 @@ service firebase.storage {
       return request.resource != null &&
         request.resource.size > 0 &&
         request.resource.size <= 25 * 1024 * 1024 &&
+        request.resource.contentType != null &&
         request.resource.contentType.matches('^video/(mp4|webm)$');
     }
 
@@ -38,6 +36,7 @@ service firebase.storage {
       return request.resource != null &&
         request.resource.size > 0 &&
         request.resource.size <= 8 * 1024 * 1024 &&
+        request.resource.contentType != null &&
         (
           request.resource.contentType == 'application/pdf' ||
           request.resource.contentType.matches('^image/(png|jpeg|webp|gif)$')

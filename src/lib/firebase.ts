@@ -23,7 +23,7 @@ export const storage = getStorage(app);
 // Initialize Firebase App Check when a reCAPTCHA v3 public site key is configured.
 let appCheckInstance: AppCheck | null = null;
 const configuredRecaptchaKey = (
-  import.meta.env.VITE_FIREBASE_APP_CHECK_SITE_KEY ||
+  import.meta.env?.VITE_FIREBASE_APP_CHECK_SITE_KEY ||
   firebaseConfig.recaptchaSiteKey ||
   ''
 ).trim();

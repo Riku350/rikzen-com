@@ -1,5 +1,6 @@
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { storage } from './firebase';
+import { ensureAuthorizedAdminSession } from './adminAuth';
 
 export type StorageFolder = 'projects' | 'gallery' | 'branding' | 'banners' | 'enquiries';
 
@@ -72,6 +73,11 @@ export async function uploadMediaFile(
   subPath?: string,
 ): Promise<UploadedMediaResult> {
   validateUploadFile(file, folder);
+
+  // Admin folders require an active verified godrikuop@gmail.com session with fresh ID token
+  if (folder !== 'enquiries') {
+    await ensureAuthorizedAdminSession(true);
+  }
 
   const safeName = sanitizeFilename(file.name);
   const uniquePrefix = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;

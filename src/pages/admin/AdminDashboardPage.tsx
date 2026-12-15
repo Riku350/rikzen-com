@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   ArrowLeft,
   Bot,
@@ -87,11 +87,56 @@ const NAV_ITEMS: AdminNavItem[] = [
   { id: 'settings', label: 'Settings & SEO', icon: Settings },
 ];
 
+const ROUTE_TO_TAB: Record<string, AdminTab> = {
+  '/admin': 'overview',
+  '/admin/dashboard': 'overview',
+  '/admin/banner-manager': 'banners',
+  '/admin/enquiries': 'enquiries',
+  '/admin/projects': 'projects',
+  '/admin/services': 'services',
+  '/admin/gallery': 'gallery',
+  '/admin/reviews': 'reviews',
+  '/admin/ai': 'ai',
+  '/admin/settings': 'settings',
+};
+
+const TAB_TO_ROUTE: Record<AdminTab, string> = {
+  overview: '/admin/dashboard',
+  banners: '/admin/banner-manager',
+  enquiries: '/admin/enquiries',
+  projects: '/admin/projects',
+  services: '/admin/services',
+  gallery: '/admin/gallery',
+  reviews: '/admin/reviews',
+  ai: '/admin/ai',
+  settings: '/admin/settings',
+};
+
 export function AdminDashboardPage() {
   const { user, authReady, isAdmin, adminChecking, loginWithGoogle, logout } = useAuth();
   const { settings: publicSettings, socialLinks: publicSocials, refreshSiteData } = useSiteData();
+  const location = useLocation();
+  const navigate = useNavigate();
 
-  const [activeTab, setActiveTab] = useState<AdminTab>('overview');
+  const normalizedPath = location.pathname.replace(/\/+$/, '') || '/admin';
+  const [activeTab, setActiveTabState] = useState<AdminTab>(
+    ROUTE_TO_TAB[normalizedPath] ?? 'overview',
+  );
+
+  useEffect(() => {
+    const matched = ROUTE_TO_TAB[normalizedPath];
+    if (matched) {
+      setActiveTabState(matched);
+    }
+  }, [normalizedPath]);
+
+  const setActiveTab = (tab: AdminTab) => {
+    setActiveTabState(tab);
+    const nextPath = TAB_TO_ROUTE[tab];
+    if (normalizedPath !== nextPath) {
+      navigate(nextPath, { replace: false });
+    }
+  };
   const [banners, setBanners] = useState<HomepageBannerItem[]>([]);
   const [enquiries, setEnquiries] = useState<EnquiryItem[]>([]);
   const [projects, setProjects] = useState<ProjectItem[]>([]);
@@ -226,13 +271,14 @@ export function AdminDashboardPage() {
           <div className="h-1.5 bg-[#E63946]" />
           <div className="p-8 space-y-5 text-center">
             <ShieldAlert className="w-9 h-9 text-[#E63946] mx-auto" />
-            <h1 className="text-xl font-bold text-slate-900">Access Restricted</h1>
-            <p className="text-sm text-slate-600 leading-relaxed">
-              The signed-in account (<span className="font-medium text-slate-900">{user.email}</span>)
-              does not have RIKZEN administrator authorization. All administrative queries and writes
-              are enforced server-side by database security rules.
+            <h1 className="text-xl font-bold text-slate-900">Access Denied</h1>
+            <p className="text-sm font-medium text-slate-800 leading-relaxed">
+              Access Denied. You are not authorized to access the RIKZEN Admin Panel.
             </p>
-            <p className="text-xs text-slate-500 break-all">Account UID: {user.uid}</p>
+            <p className="text-xs text-slate-500 leading-relaxed">
+              Signed in as <span className="font-medium text-slate-700">{user.email || 'Unknown account'}</span>.
+              Administrator access is strictly restricted and enforced server-side by Firebase Security Rules.
+            </p>
             <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
               <button
                 type="button"

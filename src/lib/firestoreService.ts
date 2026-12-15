@@ -14,6 +14,7 @@ import {
   writeBatch,
 } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from './firebase';
+import { ensureAuthorizedAdminSession } from './adminAuth';
 import {
   DEFAULT_AI_KNOWLEDGE,
   DEFAULT_SERVICES,
@@ -1028,14 +1029,29 @@ export interface HomepageBannerInput {
   publicationStatus: BannerPublicationStatus;
 }
 
+const VALID_IMAGE_POSITIONS = new Set<BannerImagePosition>([
+  'center',
+  'top',
+  'bottom',
+  'left',
+  'right',
+]);
+
+function sanitizeImagePosition(pos?: string): BannerImagePosition {
+  if (pos && VALID_IMAGE_POSITIONS.has(pos as BannerImagePosition)) {
+    return pos as BannerImagePosition;
+  }
+  return 'center';
+}
+
 function clampDim(val?: number): number {
   if (!Number.isFinite(val)) return 0;
-  return Math.max(0, Math.min(10000, Math.round(val!)));
+  return Math.max(0, Math.min(20000, Math.round(val!)));
 }
 
 function clampFileSize(val?: number): number {
   if (!Number.isFinite(val)) return 0;
-  return Math.max(0, Math.min(20971520, Math.round(val!)));
+  return Math.max(0, Math.min(52428800, Math.round(val!)));
 }
 
 function buildBannerSnapshot(banner: HomepageBannerItem): HomepageBannerSnapshot {
@@ -1043,7 +1059,7 @@ function buildBannerSnapshot(banner: HomepageBannerItem): HomepageBannerSnapshot
     title: sanitizeText(banner.title || '', 140),
     subtitle: '',
     description: '',
-    desktopImageUrl: banner.desktopImageUrl.trim().slice(0, LIMITS.URL_MAX),
+    desktopImageUrl: (banner.desktopImageUrl || '').trim().slice(0, LIMITS.URL_MAX),
     mobileImageUrl: (banner.mobileImageUrl || '').trim().slice(0, LIMITS.URL_MAX),
     desktopWidth: clampDim(banner.desktopWidth),
     desktopHeight: clampDim(banner.desktopHeight),
@@ -1057,9 +1073,42 @@ function buildBannerSnapshot(banner: HomepageBannerItem): HomepageBannerSnapshot
     buttonText: '',
     buttonUrl: '',
     textAlignment: 'left',
-    imagePosition: banner.imagePosition || 'center',
+    imagePosition: sanitizeImagePosition(banner.imagePosition),
     overlayOpacity: 0,
     savedAt: new Date().toISOString(),
+  };
+}
+
+function sanitizeExistingSnapshot(
+  snap?: HomepageBannerSnapshot | null,
+): HomepageBannerSnapshot | null {
+  if (!snap || typeof snap !== 'object') return null;
+  const desktopUrl = (snap.desktopImageUrl || '').trim().slice(0, LIMITS.URL_MAX);
+  const mobileUrl = (snap.mobileImageUrl || '').trim().slice(0, LIMITS.URL_MAX);
+  if (!desktopUrl || !isSafeHttpUrl(desktopUrl)) return null;
+  if (mobileUrl && !isSafeHttpUrl(mobileUrl)) return null;
+
+  return {
+    title: sanitizeText(snap.title || '', 140),
+    subtitle: '',
+    description: '',
+    desktopImageUrl: desktopUrl,
+    mobileImageUrl: mobileUrl,
+    desktopWidth: clampDim(snap.desktopWidth),
+    desktopHeight: clampDim(snap.desktopHeight),
+    desktopFileSize: clampFileSize(snap.desktopFileSize),
+    desktopFormat: sanitizeText(snap.desktopFormat || '', 24),
+    mobileWidth: clampDim(snap.mobileWidth),
+    mobileHeight: clampDim(snap.mobileHeight),
+    mobileFileSize: clampFileSize(snap.mobileFileSize),
+    mobileFormat: sanitizeText(snap.mobileFormat || '', 24),
+    objectFit: snap.objectFit === 'cover' ? 'cover' : 'contain',
+    buttonText: '',
+    buttonUrl: '',
+    textAlignment: 'left',
+    imagePosition: sanitizeImagePosition(snap.imagePosition),
+    overlayOpacity: 0,
+    savedAt: sanitizeText(snap.savedAt || new Date().toISOString(), 64),
   };
 }
 
@@ -1070,8 +1119,8 @@ export function validateHomepageBanner(
   >,
 ): string[] {
   const errors: string[] = [];
-  const desktopUrl = banner.desktopImageUrl.trim();
-  const mobileUrl = banner.mobileImageUrl.trim();
+  const desktopUrl = (banner.desktopImageUrl || '').trim();
+  const mobileUrl = (banner.mobileImageUrl || '').trim();
 
   if (desktopUrl && !isSafeHttpUrl(desktopUrl)) {
     errors.push('Desktop banner image URL must be a valid HTTPS/HTTP or uploaded image URL.');
@@ -1094,9 +1143,11 @@ export function validateHomepageBanner(
 export async function fetchPublishedHomepageBanners(): Promise<HomepageBannerItem[]> {
   const path = 'homepageBanners';
   try {
+    // Public visitors can only read banners that are BOTH published AND active (enforced in firestore.rules)
     const q = query(
       collection(db, path),
       where('publicationStatus', '==', 'published'),
+      where('isActive', '==', true),
       limit(30),
     );
     const snap = await getDocs(q);
@@ -1109,7 +1160,7 @@ export async function fetchPublishedHomepageBanners(): Promise<HomepageBannerIte
         (b) =>
           b.isActive &&
           b.publicationStatus === 'published' &&
-          b.desktopImageUrl.trim().length > 0 &&
+          (b.desktopImageUrl || '').trim().length > 0 &&
           isSafeHttpUrl(b.desktopImageUrl),
       )
       .sort((a, b) => {
@@ -1153,27 +1204,36 @@ export async function saveHomepageBannerAdmin(
     throw new Error(validationErrors[0]);
   }
 
-  const id = existingBanner?.id || generateSafeDocId('bnr');
+  // Verify authorized admin session & refresh ID token before writing
+  await ensureAuthorizedAdminSession(true);
+
+  const existingId = existingBanner?.id?.trim();
+  const id = existingId || generateSafeDocId('bnr');
   const path = `homepageBanners/${id}`;
 
-  let previousPublishedVersion: HomepageBannerSnapshot | null =
-    existingBanner?.previousPublishedVersion ?? null;
+  let previousPublishedVersion: HomepageBannerSnapshot | null = sanitizeExistingSnapshot(
+    existingBanner?.previousPublishedVersion,
+  );
 
   if (existingBanner && existingBanner.publicationStatus === 'published') {
+    const existingDesktop = (existingBanner.desktopImageUrl || '').trim();
+    const existingMobile = (existingBanner.mobileImageUrl || '').trim();
     const canSnapshotExisting =
-      existingBanner.desktopImageUrl.trim().length > 0 &&
-      isSafeHttpUrl(existingBanner.desktopImageUrl);
+      existingDesktop.length > 0 &&
+      isSafeHttpUrl(existingDesktop) &&
+      (!existingMobile || isSafeHttpUrl(existingMobile));
     if (canSnapshotExisting) {
       previousPublishedVersion = buildBannerSnapshot(existingBanner);
     }
   }
 
-  const payload = {
+  const now = serverTimestamp();
+  const payload: Record<string, unknown> = {
     title: sanitizeText(input.title || '', 140),
     subtitle: '',
     description: '',
     desktopImageUrl: input.desktopImageUrl.trim().slice(0, LIMITS.URL_MAX),
-    mobileImageUrl: input.mobileImageUrl.trim().slice(0, LIMITS.URL_MAX),
+    mobileImageUrl: (input.mobileImageUrl || '').trim().slice(0, LIMITS.URL_MAX),
     desktopWidth: clampDim(input.desktopWidth),
     desktopHeight: clampDim(input.desktopHeight),
     desktopFileSize: clampFileSize(input.desktopFileSize),
@@ -1186,31 +1246,36 @@ export async function saveHomepageBannerAdmin(
     buttonText: '',
     buttonUrl: '',
     textAlignment: 'left' as BannerTextAlignment,
-    imagePosition: input.imagePosition || 'center',
+    imagePosition: sanitizeImagePosition(input.imagePosition),
     overlayOpacity: 0,
     displayOrder: Number.isFinite(input.displayOrder)
       ? Math.max(1, Math.min(100, Math.round(input.displayOrder)))
       : 1,
     isActive: Boolean(input.isActive),
-    publicationStatus: input.publicationStatus,
+    publicationStatus: input.publicationStatus === 'published' ? 'published' : 'draft',
     previousPublishedVersion,
-    updatedAt: serverTimestamp(),
+    updatedAt: now,
   };
 
   try {
-    if (existingBanner?.id) {
-      await updateDoc(doc(db, 'homepageBanners', existingBanner.id), payload);
+    if (existingId) {
+      const bannerRef = doc(db, 'homepageBanners', existingId);
+      // Preserve createdAt for existing documents; backfill only if a legacy record lacked it
+      if (!existingBanner?.createdAt) {
+        payload.createdAt = now;
+      }
+      await updateDoc(bannerRef, payload);
     } else {
       await setDoc(doc(db, 'homepageBanners', id), {
         ...payload,
-        createdAt: serverTimestamp(),
+        createdAt: now,
       });
     }
     return id;
   } catch (error) {
     handleFirestoreError(
       error,
-      existingBanner?.id ? OperationType.UPDATE : OperationType.CREATE,
+      existingId ? OperationType.UPDATE : OperationType.CREATE,
       path,
     );
   }
@@ -1224,53 +1289,65 @@ export async function publishHomepageBannerAdmin(banner: HomepageBannerItem): Pr
   if (errors.length > 0) {
     throw new Error(errors[0]);
   }
+  await ensureAuthorizedAdminSession(true);
   const path = `homepageBanners/${banner.id}`;
   try {
-    await updateDoc(doc(db, 'homepageBanners', banner.id), {
+    const updatePayload: Record<string, unknown> = {
       publicationStatus: 'published',
       updatedAt: serverTimestamp(),
-    });
+    };
+    if (!banner.createdAt) {
+      updatePayload.createdAt = serverTimestamp();
+    }
+    await updateDoc(doc(db, 'homepageBanners', banner.id), updatePayload);
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
   }
 }
 
 export async function revertHomepageBannerAdmin(banner: HomepageBannerItem): Promise<void> {
-  const snap = banner.previousPublishedVersion;
+  const snap = sanitizeExistingSnapshot(banner.previousPublishedVersion);
   if (!snap) {
     throw new Error('No previous published version is available for this banner.');
   }
+  await ensureAuthorizedAdminSession(true);
   const path = `homepageBanners/${banner.id}`;
   const nextSnapshot =
-    banner.publicationStatus === 'published' && banner.desktopImageUrl.trim().length > 0
+    banner.publicationStatus === 'published' &&
+    (banner.desktopImageUrl || '').trim().length > 0 &&
+    isSafeHttpUrl(banner.desktopImageUrl)
       ? buildBannerSnapshot(banner)
       : null;
 
   try {
-    await updateDoc(doc(db, 'homepageBanners', banner.id), {
-      title: sanitizeText(snap.title || '', 140),
+    const updatePayload: Record<string, unknown> = {
+      title: snap.title,
       subtitle: '',
       description: '',
-      desktopImageUrl: snap.desktopImageUrl.trim().slice(0, LIMITS.URL_MAX),
-      mobileImageUrl: (snap.mobileImageUrl || '').trim().slice(0, LIMITS.URL_MAX),
-      desktopWidth: clampDim(snap.desktopWidth),
-      desktopHeight: clampDim(snap.desktopHeight),
-      desktopFileSize: clampFileSize(snap.desktopFileSize),
-      desktopFormat: sanitizeText(snap.desktopFormat || '', 24),
-      mobileWidth: clampDim(snap.mobileWidth),
-      mobileHeight: clampDim(snap.mobileHeight),
-      mobileFileSize: clampFileSize(snap.mobileFileSize),
-      mobileFormat: sanitizeText(snap.mobileFormat || '', 24),
+      desktopImageUrl: snap.desktopImageUrl,
+      mobileImageUrl: snap.mobileImageUrl,
+      desktopWidth: snap.desktopWidth ?? 0,
+      desktopHeight: snap.desktopHeight ?? 0,
+      desktopFileSize: snap.desktopFileSize ?? 0,
+      desktopFormat: snap.desktopFormat || '',
+      mobileWidth: snap.mobileWidth ?? 0,
+      mobileHeight: snap.mobileHeight ?? 0,
+      mobileFileSize: snap.mobileFileSize ?? 0,
+      mobileFormat: snap.mobileFormat || '',
       objectFit: snap.objectFit === 'cover' ? 'cover' : 'contain',
       buttonText: '',
       buttonUrl: '',
       textAlignment: 'left',
-      imagePosition: snap.imagePosition || 'center',
+      imagePosition: sanitizeImagePosition(snap.imagePosition),
       overlayOpacity: 0,
       publicationStatus: 'published',
       previousPublishedVersion: nextSnapshot,
       updatedAt: serverTimestamp(),
-    });
+    };
+    if (!banner.createdAt) {
+      updatePayload.createdAt = serverTimestamp();
+    }
+    await updateDoc(doc(db, 'homepageBanners', banner.id), updatePayload);
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
   }
@@ -1280,6 +1357,7 @@ export async function toggleHomepageBannerActiveAdmin(
   bannerId: string,
   isActive: boolean,
 ): Promise<void> {
+  await ensureAuthorizedAdminSession(true);
   const path = `homepageBanners/${bannerId}`;
   try {
     await updateDoc(doc(db, 'homepageBanners', bannerId), {
@@ -1292,6 +1370,7 @@ export async function toggleHomepageBannerActiveAdmin(
 }
 
 export async function reorderHomepageBannersAdmin(orderedBannerIds: string[]): Promise<void> {
+  await ensureAuthorizedAdminSession(true);
   const path = 'homepageBanners';
   try {
     const batch = writeBatch(db);
@@ -1309,6 +1388,7 @@ export async function reorderHomepageBannersAdmin(orderedBannerIds: string[]): P
 }
 
 export async function deleteHomepageBannerAdmin(bannerId: string): Promise<void> {
+  await ensureAuthorizedAdminSession(true);
   const path = `homepageBanners/${bannerId}`;
   try {
     await deleteDoc(doc(db, 'homepageBanners', bannerId));
